@@ -1,0 +1,21 @@
+{
+  "name": "deano_entry_return_preview",
+  "version": "0.1.1",
+  "private": true,
+  "main": "javascript/runner.js",
+  "description": "UI-only Entry Return preview for a conditional parked ID7 demonstration. Dummy values only.",
+  "mguHmi": [
+    "ID7"
+  ],
+  "mguAppStartType": "manually",
+  "oapAppSettings": {
+    "visibility": "FOREGROUND",
+    "latencyClass": "FOREGROUND",
+    "loggingId": "ERUI"
+  },
+  "files": [
+    "package.json",
+    "javascript",
+    "rhmiData"
+  ]
+}

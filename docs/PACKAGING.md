@@ -1,0 +1,20 @@
+# Build and release a brand-new iDrive 7 preview
+
+## Upstream references
+
+- [iDrive 7 apps, pinned source](https://github.com/cauliflowermossgrape/idrive7-apps/tree/15736131e39186c15e5e7641c525fbed6d63db68): compare the generated manifest and resource layout of a small, manual-launch foreground app. Reference the implementation; do not inherit capabilities or unrelated permissions.
+- [MGU Store publishing contract](https://github.com/robertnisipeanu/mgu-store/blob/mgu-deploy%400.8.35/docs/PUBLISHING.md): source package layout, ID7 targets, catalog and package integrity.
+- [Store's own package manifest](https://github.com/robertnisipeanu/mgu-store/blob/mgu-deploy%400.8.35/apps/robertn_store/package/package.json) and [packer](https://github.com/robertnisipeanu/mgu-store/blob/mgu-deploy%400.8.35/tools/oap_pack.js): known reference for required fields versus archive membership. Record the tested versions; do not infer installed versions from an available update listing.
+- [Store Phone access documentation](https://github.com/robertnisipeanu/mgu-store/blob/mgu-deploy%400.8.35/native/mgu-updater/README.md#phone-page): parked testing and selectable updater logs.
+
+## Regression gates
+
+1. Validate the exact authored archive and final built manifest, not just loose files: version, separate ID and UUIDs, ID7 support, manual launch, and only preview resources.
+2. **0.1.0 regression:** package.json lacked `files`; the real packer failed on `forEach`. The packer's file list must retain the built runner, JS and RHMI resources. Exercise the real linker and packer offline.
+3. **0.1.1 regression:** linking against the car's stock SDK succeeded, but BMW rejected the manifest. Validate the presence and types of `oapAppSettings.maxDiskUsage`, `cpuLimit`, `memoryThresholdKB`, `userLoginRequired` and `priority`; compare the complete built manifest with a working small ID7 app. A synthetic SDK test proves packaging, not BMW acceptance.
+4. Keep published artifacts authored-only. Do not include BMW SDK binaries, car logs, tokens, private machine details, or locally linked packages. Verify checksum, size and a clean unauthenticated download before advancing the catalog.
+5. A parked test is still required for acceptance, tile rendering, knob highlight versus press, and exact removal. On failure, keep the updater receipt. Avoid retries on a deterministic error.
+
+## Phone-first workflow
+
+GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. The goal is CI-generated candidates and a separate deliberate publish step; **CI and publishing automation are not configured yet.** Once a candidate is published, use the Store phone page to refresh the same catalog URL, install the exact new version while parked, and export the updater log if needed. There is no reason for the phone-side workflow to require a tower, laptop, or Tailscale connection.

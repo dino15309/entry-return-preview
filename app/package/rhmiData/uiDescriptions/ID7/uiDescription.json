@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.3.0",
+  "containers": {
+    "6100": {
+      "name": "EntryReturnPreview",
+      "type": "state",
+      "components": {
+        "6110": {
+          "type": "title",
+          "name": "EntryReturnTitle",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_LAB_TITLE",
+                "type": "StringId"
+              }
+            }
+          ]
+        },
+        "6121": {
+          "type": "label",
+          "name": "EntryReturnStatus",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_LAB_STATUS",
+                "type": "StringId"
+              }
+            }
+          ]
+        },
+        "6122": {
+          "type": "button",
+          "name": "EntryReturnAdaptive",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_LAB_ADAPTIVE",
+                "type": "StringId"
+              }
+            }
+          ]
+        },
+        "6123": {
+          "type": "button",
+          "name": "EntryReturnFixed",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_LAB_FIXED",
+                "type": "StringId"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

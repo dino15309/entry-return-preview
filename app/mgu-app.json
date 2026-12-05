@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "deano_entry_return_preview",
+  "version": "0.1.1",
+  "tree": "package",
+  "modules": [
+    "src/entry.js"
+  ],
+  "sdk": [
+    "oap-sdk/src/core/OnlineApp.js"
+  ]
+}

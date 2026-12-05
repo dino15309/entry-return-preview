@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<application>
+  <container id="6100" type="state" widget="LT_State_Wide">
+    <layoutGroup id="6101" name="Titlebar">
+      <component id="6110" type="title">
+        <property id="2" value="1" />
+      </component>
+    </layoutGroup>
+    <layoutGroup id="6102" name="List">
+      <property id="3" value="1" />
+      <component id="6121" type="label" widget="LT_Label_1Row">
+        <property id="2" value="1" />
+        <property id="3" value="0" />
+      </component>
+      <component id="6122" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1" />
+        <property id="3" value="3" />
+      </component>
+      <component id="6123" type="button" widget="LT_Button_1Row">
+        <property id="2" value="1" />
+        <property id="3" value="3" />
+      </component>
+    </layoutGroup>
+  </container>
+</application>
