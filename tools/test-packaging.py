@@ -47,6 +47,43 @@ class PackagingTests(unittest.TestCase):
         self.files["package/extra.js"] = b"not allowed"
         self.assert_rejected("Unlisted or missing source files")
 
+    def test_missing_install_files(self):
+        for name in checker.INSTALL_FILES:
+            with self.subTest(name=name):
+                key = f"package/{name}"
+                original = self.files.pop(key)
+                self.assert_rejected(name)
+                self.files[key] = original
+
+    def test_manifest_not_packed(self):
+        self.package["files"].remove("manifest.json")
+        self.assert_rejected("package.json files")
+
+    def test_manifest_path_missing(self):
+        del self.package["oapAppSettings"]["someipManifest"]
+        self.assert_rejected("SOME/IP manifest path")
+
+    def test_manifest_scope(self):
+        path = "package/manifest.json"
+        manifest = json.loads(self.files[path])
+        manifest["proxies"]["de.bmw.infotainment.vehicle.Vehicle"] = "*"
+        self.files[path] = json.dumps(manifest).encode()
+        self.assert_rejected("only the reviewed ID7 UI")
+
+    def test_incomplete_permissions(self):
+        path = "package/permissions.json"
+        acl = json.loads(self.files[path])
+        del acl["masterRegistrationTable"]
+        self.files[path] = json.dumps(acl).encode()
+        self.assert_rejected("masterRegistrationTable")
+
+    def test_mismatched_install_lock(self):
+        path = "package/npm-shrinkwrap.json"
+        lock = json.loads(self.files[path])
+        lock["version"] = "0.0.9"
+        self.files[path] = json.dumps(lock).encode()
+        self.assert_rejected("wrong-version npm-shrinkwrap")
+
     def test_stale_entrypoint_uuid(self):
         self.files["src/entry.js"] = b"// wrong tile UUID"
         self.assert_rejected("tile UUID")

@@ -5,13 +5,13 @@
       "id": "deano_entry_return_preview",
       "kind": "app",
       "title": "Entry Return Preview",
-      "description": "Parked ID7 UI preview. Dummy settings only. Adds the five required App Manager settings.",
-      "version": "0.1.2",
+      "description": "Parked ID7 UI preview. Dummy settings only. Includes BMW app installation metadata.",
+      "version": "0.1.3",
       "artifact": {
-        "name": "deano_entry_return_preview@0.1.2.tgz",
-        "size": 8401,
-        "sha256": "585875074dfb514fb9ce8f0324dfd5c42cd9e63fe63ffa69badd52c686c195f9",
-        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.2.src.tgz"
+        "name": "deano_entry_return_preview@0.1.3.tgz",
+        "size": 9314,
+        "sha256": "8222d405e41ab94f44be4319a7beceb5024a88037d0a4a8d03d3a73982a192fd",
+        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.3.src.tgz"
       },
       "build": "unit",
       "uninstallable": true,
