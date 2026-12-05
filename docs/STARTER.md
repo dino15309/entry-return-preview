@@ -1,6 +1,6 @@
 # Native ID7 preview starter
 
-The starter uses the exact authored UI-only tree from the corrected 0.1.2 package as its base. It keeps native iDrive screens, dummy in-memory choices, manual launch and the verified package layout. It does not depend on Seats or Comfort and does not request vehicle controls.
+The starter uses the exact authored UI-only tree from the corrected 0.1.2 package as its UI base and includes the installation metadata introduced in 0.1.3. It keeps native iDrive screens, dummy in-memory choices, manual launch and the verified package layout. It does not depend on Seats or Comfort and does not request vehicle controls.
 
 From a full clone on Linux or WSL with Python 3.9+ and Git:
 

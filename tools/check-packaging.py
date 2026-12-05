@@ -19,6 +19,21 @@ FIELDS = {
     "userLoginRequired": False,
     "priority": "PRIO_MEDIUM",
 }
+INSTALL_FILES = {"manifest.json", "permissions.json", "npm-shrinkwrap.json", "config/base.json"}
+PLATFORM_PREFIX = "de.bmw.infotainment."
+UI_PROXIES = {
+    "telematic.oapcontroller.OAPController",
+    "hmi.remote.RemoteHmi", "hmi.remote.RemoteHmiApplication",
+    "hmi.entrypoint.EntryPoint", "hmi.entrypoint.EntryPointManager",
+    "hmi.resourcemanagement.ResourceManager", "hmi.resourcemanagement.ResourceBundle",
+    "hmi.resourcemanagement.StringBundle", "hmi.hmicontext.HMIContext",
+    "telematic.oap.PrivateEntryPoint", "certification.Certification",
+}
+ACCESS_INTERFACES = {
+    "oapcontroller/OAPController", "appstatus/AppStatus", "appstart/AppStart",
+    "privateentrypoint/PrivateEntryPoint",
+}
+
 
 
 def check(ok, message):
@@ -55,15 +70,59 @@ def tar_files(data):
 
 def check_package(pkg, app_id, version):
     check((pkg["name"], pkg["version"]) == (app_id, version), "package.json ID/version mismatch")
-    check(pkg.get("files") == ["package.json", "javascript", "rhmiData"],
-          "package.json files must include the manifest, javascript and rhmiData")
+    expected = {"package.json", "javascript", "rhmiData", "manifest.json",
+                "permissions.json", "npm-shrinkwrap.json", "config"}
+    files = pkg.get("files")
+    check(isinstance(files, list) and len(files) == len(expected) and set(files) == expected,
+          "package.json files must pack all BMW metadata, javascript and rhmiData")
     check(pkg.get("mguHmi") == ["ID7"] and pkg.get("mguAppStartType") == "manually"
           and pkg.get("main") == "javascript/runner.js" and not pkg.get("mguInternet"),
           "Expected a manual-launch ID7 package, without internet access")
     settings = pkg.get("oapAppSettings", {})
+    check(settings.get("someipManifest") == "manifest.json", "BMW SOME/IP manifest path is missing or wrong")
     for key, value in FIELDS.items():
         actual = settings.get(key)
         check(type(actual) is type(value) and actual == value, f"Invalid oapAppSettings.{key}")
+
+
+def check_install_files(files, prefix, app_id, version):
+    manifest = json_at(files, prefix + "manifest.json")
+    expected_proxies = {PLATFORM_PREFIX + n: "*" for n in UI_PROXIES}
+    expected_proxies[PLATFORM_PREFIX + "hmi.hmicontext.HMIContext"] = {
+        "instances": ["HMI_CID"], "attributes": {"currentDisplayLanguage": "rs"},
+    }
+    expected_proxies[PLATFORM_PREFIX + "telematic.oap.PrivateEntryPoint"] = {
+        "instances": ["${userId}"],
+        "methods": ["registerEntryPoint", "unregisterEntryPoint", "setSelected", "setAvailability"],
+    }
+    services = {PLATFORM_PREFIX + "telematic.oap.AppStatus": {"instances": ["${userId}"]}}
+    check(manifest == {"proxies": expected_proxies, "services": services},
+          "BMW manifest must declare only the reviewed ID7 UI and app lifecycle interfaces")
+    permissions = json_at(files, prefix + "permissions.json")
+    standard = "de/bmw/infotainment/telematic/oap/"
+    for table, names in (
+        ("masterAccessTable", {standard + n for n in ACCESS_INTERFACES}
+         - {standard + "oapcontroller/OAPController"} | {"de/bmw/infotainment/telematic/oapcontroller/OAPController"}),
+        ("masterRegistrationTable", {standard + "heartbeat/HeartbeatMonitor"}),
+    ):
+        acl = permissions.get(table)
+        check(isinstance(acl, list) and len(acl) == len(names)
+              and {entry["interfaceName"] for entry in acl} == names
+              and all(entry["uid"] == "${APPNAME}" and entry["defaultRequiredTrustLevel"] == "HIGH"
+                      and entry["defaultRequiredControlEntryChangeTrustLevel"] == "HIGH"
+                      for entry in acl), f"permissions.json {table} must only describe this app's normal lifecycle")
+    check(set(permissions) == {
+        "masterAccessTable", "masterRegistrationTable", "mediatorAccessTable", "ownerAccessTable",
+        "mediatorRegistrationTable", "ownerRegistrationTable", "domainRoleTable",
+    } and all(permissions[k] == [] for k in permissions
+              if k not in {"masterAccessTable", "masterRegistrationTable"}),
+          "Unexpected extra permission tables")
+    lock = json_at(files, prefix + "npm-shrinkwrap.json")
+    check(lock == {"name": app_id, "version": version, "lockfileVersion": 1, "requires": True, "dependencies": {}},
+          "Invalid or wrong-version npm-shrinkwrap.json")
+    config = json_at(files, prefix + "config/base.json")
+    check(config == {"rhmiLoadingEnabled": True, "entryPointLoadingEnabled": True},
+          "SDK config must only enable native UI and its entry point")
 
 
 def validate_source(files):
@@ -80,6 +139,7 @@ def validate_source(files):
           and all(re.fullmatch(r"src/[a-zA-Z0-9_-]+\.js", f) and f in files for f in modules),
           "Missing, duplicate or invalid app module")
     check_package(json_at(files, "package/package.json"), app_id, version)
+    check_install_files(files, "package/", app_id, version)
     rhmi = json_at(files, "package/rhmiData/application.json")["application"]
     check((rhmi["name"], rhmi["version"]) == (app_id, version), "RHMI application ID/version mismatch")
     entries = rhmi["entryPoints"]
@@ -89,6 +149,7 @@ def validate_source(files):
           and entries[0]["uuid"].encode() in files[modules[0]],
           "Invalid, duplicate or inconsistent application/bundle/tile UUID")
     expected = {"mgu-app.json", "package/package.json", "package/rhmiData/application.json", *modules}
+    expected.update("package/" + name for name in INSTALL_FILES)
     prefix = "package/rhmiData/"
     for desc in rhmi["uiDescriptions"]:
         check(desc["hmi"] == ["ID7"], "RHMI must target ID7")
@@ -147,8 +208,9 @@ def main():
         linked = tar_files(args.linked.read_bytes())
         prefix = "package/" if "package/package.json" in linked else ""
         check_package(json_at(linked, prefix + "package.json"), app_id, version)
+        check_install_files(linked, prefix, app_id, version)
         expected = {prefix + k.removeprefix("package/"): data for k, data in source.items()
-                    if k.startswith("package/rhmiData/")}
+                    if k.startswith("package/rhmiData/") or k.removeprefix("package/") in INSTALL_FILES}
         for name, data in expected.items():
             check(linked.get(name) == data, f"Linked archive lost or changed {name}")
         for name in ("javascript/runner.js", "javascript/app.js", "javascript/build.json"):

@@ -12,12 +12,13 @@
 1. Validate the exact authored archive and final built manifest, not just loose files: version, separate ID and UUIDs, ID7 support, manual launch, and only preview resources.
 2. **0.1.0 regression:** package.json lacked `files`; the real packer failed on `forEach`. The packer's file list must retain the built runner, JS and RHMI resources. Exercise the real linker and packer offline.
 3. **0.1.1 regression:** linking against the car's stock SDK succeeded, but BMW rejected the manifest. Validate the presence and types of `oapAppSettings.maxDiskUsage`, `cpuLimit`, `memoryThresholdKB`, `userLoginRequired` and `priority`; compare the complete built manifest with a working small ID7 app. A synthetic SDK test proves packaging, not BMW acceptance.
-4. Keep published artifacts authored-only. Do not include BMW SDK binaries, car logs, tokens, private machine details, or locally linked packages. Verify checksum, size and a clean unauthenticated download before advancing the catalog.
-5. A parked test is still required for acceptance, tile rendering, knob highlight versus press, and exact removal. On failure, keep the updater receipt. Avoid retries on a deterministic error.
+4. **0.1.2 regression:** the car's SDK linked the archive, then BMW App Manager rejected it with `No manifest.json found`. Require the separate, UI-only SOME/IP manifest in source and the linked archive. Check that `oapAppSettings.someipManifest` points to it and that `files` includes it and the other platform metadata.
+5. Keep published artifacts authored-only. Do not include BMW SDK binaries, car logs, tokens, private machine details, or locally linked packages. Verify checksum, size and a clean unauthenticated download before advancing the catalog.
+6. A parked test is still required for acceptance, tile rendering, knob highlight versus press, and exact removal. On failure, keep the updater receipt. Avoid retries on a deterministic error.
 
 ## Phone-first workflow
 
-GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. Pushes to main and pull requests run the pinned Store linker and packer on Node 8.9.4 and 8.16.2. They check the archive, built manifest and resources, and run regressions for both failed installs. The only SDK input is a synthetic donor created for the test. The same workflow validates the starter on both runtimes.
+GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. Pushes to main and pull requests run the pinned Store linker and packer on Node 8.9.4 and 8.16.2. They check the archive, built manifest and resources, and run regressions for all three packaging failures. The only SDK input is a synthetic donor created for the test. The same workflow validates the starter on both runtimes.
 
 To get a candidate, use GitHub **Actions → Preview packaging → Run workflow** on main (use GitHub in Safari if your phone app does not show that button). Both jobs should pass and their downloadable authored-only archives should have the same SHA-256. An already-published version reuses its exact existing bytes. A change to that version's source fails until you assign a new version consistently in all three manifests.
 
@@ -26,3 +27,15 @@ A passing run does not publish. Catalog promotion is deliberately separate: uplo
 ## 0.1.2 parked candidate
 
 The build fills the five missing settings using the pinned Store app manifest as a reference. The actual linker and packer were exercised on both Node 8 runtimes with a synthetic donor. The app JavaScript and UI resources are unchanged. See the [test receipt](validation-0.1.2.json). BMW App Manager acceptance and exact removal still require parked testing.
+
+
+## 0.1.3 parked candidate
+
+Compared the package layout against [Robert's published ID7 app](https://github.com/robertnisipeanu/idrive-apps/tree/547f0e2a3f37fec98d232eb7443ede367bc70d56/apps/robertn_waze_cluster/package) and the [iDrive 7 Apps package builder](https://github.com/cauliflowermossgrape/idrive7-apps/blob/15736131e39186c15e5e7641c525fbed6d63db68/kit/tools/build.py#L630-L656). This preview uses their installation file layout, not their full capability sets:
+
+- `manifest.json`: iDrive 7 screen, resource and entry point interfaces and normal app lifecycle; no vehicle, diagnostics, network, Seats or Comfort interfaces.
+- `permissions.json`: normal, app-scoped OAP lifecycle entries only; no change to the platform's trust requirements.
+- `npm-shrinkwrap.json`: matching app ID and version, no npm dependencies. The head unit still supplies its own SDK through the Store.
+- `config/base.json`: enables the SDK's native screen and tile loading, with no other runtime configuration.
+
+The app ID, UUIDs, JavaScript, icon, text and layout are unchanged. GitHub runs the pinned linker and packer on both Node 8 versions with a synthetic donor. The check compares the exact archived files and policy after linking, but does not exercise BMW's installer or the screen on a car. Test only while parked. If the installer reports another deterministic error, capture the Store log rather than retrying the same artifact.

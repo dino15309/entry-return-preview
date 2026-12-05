@@ -36,6 +36,9 @@ with tarfile.open(fileobj=io.BytesIO(snapshot), mode="r:") as tar:
     for member in tar:
         if member.isfile():
             files[member.name.removeprefix("app/")] = tar.extractfile(member).read()
+# Use the reviewed installation metadata; the UI-only snapshot stays pinned.
+for name in ("manifest.json", "permissions.json", "npm-shrinkwrap.json", "config/base.json"):
+    files[f"package/{name}"] = (ROOT / "app" / "package" / name).read_bytes()
 rhmi_name = "package/rhmiData/application.json"
 rhmi = json.loads(files[rhmi_name])
 ui = rhmi["application"]
@@ -57,7 +60,12 @@ save("mgu-app.json", manifest)
 pkg_name = "package/package.json"
 pkg = json.loads(files[pkg_name])
 pkg.update(name=a.app_id, version="0.1.0", description="UI-only parked iDrive 7 demo. Dummy values only.")
-pkg["oapAppSettings"]["loggingId"] = a.logging_id
+pkg["oapAppSettings"].update(loggingId=a.logging_id, someipManifest="manifest.json")
+pkg["files"] += ["manifest.json", "permissions.json", "npm-shrinkwrap.json", "config"]
+lock_name = "package/npm-shrinkwrap.json"
+lock = json.loads(files[lock_name])
+lock.update(name=a.app_id, version="0.1.0")
+save(lock_name, lock)
 save(pkg_name, pkg)
 for name in files:
     if "/texts/" in name:
