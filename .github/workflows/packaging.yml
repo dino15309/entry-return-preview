@@ -1,0 +1,42 @@
+name: Preview packaging
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packaging:
+    name: Package check (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['8.9.4', '8.16.2']
+    env:
+      NODE8_VERSION: ${{ matrix.node }}
+    steps:
+      - name: Check out authored source and starter history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check published catalog and build with a synthetic SDK donor
+        run: bash tools/check-packaging.sh app candidate
+      - name: Check manifest regressions and starter
+        run: |
+          python3 -B tools/test-packaging.py
+          python3 tools/new-preview.py ci_native_demo "Native UI demo" NUD1 "$RUNNER_TEMP/native-demo"
+          bash tools/check-packaging.sh "$RUNNER_TEMP/native-demo"
+      - name: Save authored candidate for manual review
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: preview-source-node-${{ matrix.node }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14

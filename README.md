@@ -7,3 +7,5 @@ Manual-launch, UI-only iDrive 7 preview. It does not control seats or heating an
 - [Packaging and release checks](docs/PACKAGING.md)
 - [0.1.2 validation receipt](docs/validation-0.1.2.json)
 - [Store catalog](catalog.json)
+- [Start a new native preview](docs/STARTER.md)
+- [Packaging checks and candidate builds](https://github.com/dino15309/entry-return-preview/actions/workflows/packaging.yml)
