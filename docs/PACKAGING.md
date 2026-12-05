@@ -17,7 +17,11 @@
 
 ## Phone-first workflow
 
-GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. The goal is CI-generated candidates and a separate deliberate publish step; **CI and publishing automation are not configured yet.** Once a candidate is published, use the Store phone page to refresh the same catalog URL, install the exact new version while parked, and export the updater log if needed. There is no reason for the phone-side workflow to require a tower, laptop, or Tailscale connection.
+GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. Pushes to main and pull requests run the pinned Store linker and packer on Node 8.9.4 and 8.16.2. They check the archive, built manifest and resources, and run regressions for both failed installs. The only SDK input is a synthetic donor created for the test. The same workflow validates the starter on both runtimes.
+
+To get a candidate, use GitHub **Actions → Preview packaging → Run workflow** on main (use GitHub in Safari if your phone app does not show that button). Both jobs should pass and their downloadable authored-only archives should have the same SHA-256. An already-published version reuses its exact existing bytes. A change to that version's source fails until you assign a new version consistently in all three manifests.
+
+A passing run does not publish. Catalog promotion is deliberately separate: upload the checked source archive and update the catalog with its ID, version, size and SHA-256 in one reviewed change. Never publish a synthetic linked output. Once a candidate is published, use the Store phone page to refresh the same catalog URL, install the exact new version while parked, and export the updater log if needed. There is no reason for the phone-side workflow to require a tower, laptop, or Tailscale connection.
 
 ## 0.1.2 parked candidate
 
