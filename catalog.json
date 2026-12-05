@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "deano_entry_return_preview",
+      "kind": "app",
+      "title": "Entry Return Preview",
+      "description": "UI-only ID7 preview for a parked test. Dummy settings only. Packaging fix for 0.1.0.",
+      "version": "0.1.1",
+      "artifact": {
+        "name": "deano_entry_return_preview@0.1.1.tgz",
+        "size": 8379,
+        "sha256": "e36986c80fde99c67be1a9ed0597b775490c8a480647f230ed7f6401c58a1006",
+        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.1.src.tgz"
+      },
+      "build": "unit",
+      "uninstallable": true,
+      "mguHmi": [
+        "ID7"
+      ]
+    }
+  ]
+}
