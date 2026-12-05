@@ -1,0 +1,45 @@
+{
+  "version": "0.1.2",
+  "sha256": "585875074dfb514fb9ce8f0324dfd5c42cd9e63fe63ffa69badd52c686c195f9",
+  "bytes": 8401,
+  "tests": [
+    {
+      "node": "v8.9.4",
+      "actualLinkAndPackWithSyntheticDonor": "pass",
+      "oldManifestRegression": [
+        "maxDiskUsage",
+        "cpuLimit",
+        "memoryThresholdKB",
+        "userLoginRequired",
+        "priority"
+      ],
+      "newManifestComparedToPinnedStore": "pass"
+    },
+    {
+      "node": "v8.16.2",
+      "actualLinkAndPackWithSyntheticDonor": "pass",
+      "oldManifestRegression": [
+        "maxDiskUsage",
+        "cpuLimit",
+        "memoryThresholdKB",
+        "userLoginRequired",
+        "priority"
+      ],
+      "newManifestComparedToPinnedStore": "pass"
+    },
+    {
+      "node": "v24.22.3",
+      "actualLinkAndPackWithSyntheticDonor": "pass",
+      "oldManifestRegression": [
+        "maxDiskUsage",
+        "cpuLimit",
+        "memoryThresholdKB",
+        "userLoginRequired",
+        "priority"
+      ],
+      "newManifestComparedToPinnedStore": "pass"
+    }
+  ],
+  "nativeManagerRun": false,
+  "onlyAuthoredSourceToPublish": true
+}

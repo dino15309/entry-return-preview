@@ -1,7 +1,9 @@
 # Entry Return Preview
 
-This repository holds the authored UI-only iDrive 7 preview and its Store distribution catalog. Start with [packaging and release checks](docs/PACKAGING.md). The app has no seat or heating control and no dependency on Seats or Comfort.
+Manual-launch, UI-only iDrive 7 preview. It does not control seats or heating and has no Seats or Comfort dependency.
 
-## Status
+**0.1.2** is the current parked test candidate. The pinned Store linker and packer passed offline with a synthetic SDK donor on Node 8.9.4 and 8.16.2; the exact built manifest was checked against the Store example. BMW App Manager acceptance and the native screen are still unverified for 0.1.2. Do not retry 0.1.0 or 0.1.1.
 
-The retained 0.1.1 catalog entry is **not for retry**. Its archive built on iDrive, but the BMW App Manager rejected the app's package manifest. See the regression checklist before preparing a new preview. Source in `app/` is the exact authored 0.1.1 baseline, not a new release.
+- [Packaging and release checks](docs/PACKAGING.md)
+- [0.1.2 validation receipt](docs/validation-0.1.2.json)
+- [Store catalog](catalog.json)

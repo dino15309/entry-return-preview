@@ -5,13 +5,13 @@
       "id": "deano_entry_return_preview",
       "kind": "app",
       "title": "Entry Return Preview",
-      "description": "UI-only ID7 preview for a parked test. Dummy settings only. Packaging fix for 0.1.0.",
-      "version": "0.1.1",
+      "description": "Parked ID7 UI preview. Dummy settings only. Adds the five required App Manager settings.",
+      "version": "0.1.2",
       "artifact": {
-        "name": "deano_entry_return_preview@0.1.1.tgz",
-        "size": 8379,
-        "sha256": "e36986c80fde99c67be1a9ed0597b775490c8a480647f230ed7f6401c58a1006",
-        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.1.src.tgz"
+        "name": "deano_entry_return_preview@0.1.2.tgz",
+        "size": 8401,
+        "sha256": "585875074dfb514fb9ce8f0324dfd5c42cd9e63fe63ffa69badd52c686c195f9",
+        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.2.src.tgz"
       },
       "build": "unit",
       "uninstallable": true,

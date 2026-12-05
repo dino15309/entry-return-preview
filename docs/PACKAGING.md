@@ -18,3 +18,7 @@
 ## Phone-first workflow
 
 GitHub holds the source, changes, and versioned install candidates. Use a GitHub PR for review and a build check before updating the existing public HTTPS catalog. The goal is CI-generated candidates and a separate deliberate publish step; **CI and publishing automation are not configured yet.** Once a candidate is published, use the Store phone page to refresh the same catalog URL, install the exact new version while parked, and export the updater log if needed. There is no reason for the phone-side workflow to require a tower, laptop, or Tailscale connection.
+
+## 0.1.2 parked candidate
+
+The build fills the five missing settings using the pinned Store app manifest as a reference. The actual linker and packer were exercised on both Node 8 runtimes with a synthetic donor. The app JavaScript and UI resources are unchanged. See the [test receipt](validation-0.1.2.json). BMW App Manager acceptance and exact removal still require parked testing.

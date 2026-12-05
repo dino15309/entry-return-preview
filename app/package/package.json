@@ -1,6 +1,6 @@
 {
   "name": "deano_entry_return_preview",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "main": "javascript/runner.js",
   "description": "UI-only Entry Return preview for a conditional parked ID7 demonstration. Dummy values only.",
@@ -11,7 +11,12 @@
   "oapAppSettings": {
     "visibility": "FOREGROUND",
     "latencyClass": "FOREGROUND",
-    "loggingId": "ERUI"
+    "loggingId": "ERUI",
+    "maxDiskUsage": 26214400,
+    "cpuLimit": 30,
+    "memoryThresholdKB": 131072,
+    "userLoginRequired": false,
+    "priority": "PRIO_MEDIUM"
   },
   "files": [
     "package.json",
