@@ -39,3 +39,18 @@ Compared the package layout against [Robert's published ID7 app](https://github.
 - `config/base.json`: enables the SDK's native screen and tile loading, with no other runtime configuration.
 
 The app ID, UUIDs, JavaScript, icon, text and layout are unchanged. GitHub runs the pinned linker and packer on both Node 8 versions with a synthetic donor. The check compares the exact archived files and policy after linking, but does not exercise BMW's installer or the screen on a car. Test only while parked. If the installer reports another deterministic error, capture the Store log rather than retrying the same artifact.
+
+## 0.1.4 startup candidate
+
+0.1.3 displayed **Loading app** indefinitely on a touchscreen launch. The rotary did not highlight its launcher tile. The preview was removed. The two symptoms may have different causes.
+
+0.1.4 registers foreground status, acknowledges SDK initialization, and preserves the first matching launch request or recovers it from the SDK. It coalesces duplicate launches while opening or visible. The SDK logger records each fixed startup milestone once and the first failing stage without exception text, identifiers, or networking. The tile descriptor, layout, Adaptive/Fixed behavior, and permissions carry over from 0.1.3. [Lifecycle reference](https://github.com/robertnisipeanu/idrive-apps/blob/547f0e2a3f37fec98d232eb7443ede367bc70d56/apps/robertn_waze_cluster/src/robertn_waze_cluster.js#L184-L211)
+
+The pinned Store linker and packer generate a synthetic linked archive. Tests load that archive's generated `runner.js` and linked JavaScript. The synthetic host covers early, recovered and normal launches, duplicate and mismatched events, foreground and visibility reports, focus, press and Back, failure reporting and shutdown. Only the authored source archive appears in the catalog.
+
+After a separately approved parked install, test these in order:
+
+1. Before tapping, rotate through the native **launcher**. Record whether the preview tile highlights and whether adjacent tiles highlight. This is separate from input within the preview.
+2. Cold-launch the preview once by touch. Record whether **Loading app** clears and the single native screen starts on **Saved: Adaptive**. If it stalls, preserve the available app startup messages and note the last milestone and first failing stage.
+3. On the screen, rotate to **Fixed**. Confirm it previews without committing. Press **Back**, reopen, and confirm the saved value is still Adaptive. Press Fixed to commit, then confirm Back leaves the page. Record **in-app** rotary behavior separately.
+4. Use the normal Store removal for the preview ID only, then check the preview is gone and other apps remain healthy. Keep the exact version and sanitized results. The packaged mock does not establish stock SDK behavior, launcher focus or native input delivery.

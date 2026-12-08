@@ -132,7 +132,10 @@ def validate_source(files):
           and re.fullmatch(r"[a-z][a-z0-9]+_[a-z0-9_]+", app_id)
           and re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version),
           "Invalid schema, tree, namespaced ID or version")
-    check(not m.get("internet") and m["sdk"] == ["oap-sdk/src/core/OnlineApp.js"],
+    sdk = ["oap-sdk/src/core/OnlineApp.js"]
+    if m["sdk"] == sdk + ["oap-sdk/src/logging/logging"]:
+        sdk.append("oap-sdk/src/logging/logging")
+    check(not m.get("internet") and m["sdk"] == sdk,
           "Unexpected preview SDK or internet setting; review any capability expansion separately")
     modules = m["modules"]
     check(isinstance(modules, list) and modules and len(set(modules)) == len(modules)
