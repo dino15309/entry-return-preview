@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "deano_entry_return_preview",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "tree": "package",
   "modules": [
     "src/entry.js"
