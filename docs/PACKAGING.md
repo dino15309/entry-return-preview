@@ -54,3 +54,9 @@ After a separately approved parked install, test these in order:
 2. Cold-launch the preview once by touch. Record whether **Loading app** clears and the single native screen starts on **Saved: Adaptive**. If it stalls, preserve the available app startup messages and note the last milestone and first failing stage.
 3. On the screen, rotate to **Fixed**. Confirm it previews without committing. Press **Back**, reopen, and confirm the saved value is still Adaptive. Press Fixed to commit, then confirm Back leaves the page. Record **in-app** rotary behavior separately.
 4. Use the normal Store removal for the preview ID only, then check the preview is gone and other apps remain healthy. Keep the exact version and sanitized results. The packaged mock does not establish stock SDK behavior, launcher focus or native input delivery.
+
+## 0.1.6 naming release
+
+Drive Routines is the display name in the Store catalog, native launcher and page heading. The launcher and heading resolve the same title in en_GB and en_US. The app ID, tile and resource UUIDs, Store source URL, compact G22 icon, and UI-only runtime carry forward from 0.1.5.
+
+During a separately authorized parked check, refresh the existing Store source and confirm **Drive Routines 0.1.6**. After updating, verify the launcher name and icon size. Try rotary highlight in the launcher before tapping. Open the tile and verify the **Drive Routines** heading. Turn to Fixed to preview it, press to save, and use Back to leave the screen. Offline checks establish the shipped names and resource wiring. Native display and rotary behavior require the parked check.

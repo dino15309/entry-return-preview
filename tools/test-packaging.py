@@ -24,6 +24,25 @@ class PackagingTests(unittest.TestCase):
     def test_current_source(self):
         checker.validate_source(self.files)
 
+    def test_drive_routines_display_names(self):
+        prefix = "package/rhmiData/"
+        app = checker.json_at(self.files, prefix + "application.json")["application"]
+        tile_key = app["entryPoints"][0]["textId"]
+        ui_path = app["uiDescriptions"][0]["uiDescriptionFilePath"].removeprefix("./")
+        layout = checker.json_at(self.files, prefix + ui_path)
+        headings = [
+            component["rows"][0]["Text"]["value"]
+            for screen in layout["containers"].values()
+            for component in screen["components"].values()
+            if component["type"] == "title"
+        ]
+        self.assertEqual(headings, [tile_key])
+        for locale in ("en_GB", "en_US"):
+            words = checker.json_at(self.files, prefix + f"variantGroups/Common/texts/{locale}.json")
+            self.assertEqual(words[tile_key], "Drive Routines")
+        catalog = json.loads((checker.ROOT / "catalog.json").read_bytes())
+        self.assertEqual(catalog["components"][0]["title"], "Drive Routines")
+
     def test_missing_packer_files(self):
         self.package.pop("files")
         self.assert_rejected(r"package.json files")

@@ -4,14 +4,14 @@
     {
       "id": "deano_entry_return_preview",
       "kind": "app",
-      "title": "Entry Return Preview",
-      "description": "Parked ID7 UI preview. Dummy settings only. Compact Drive Routines launcher icon.",
-      "version": "0.1.5",
+      "title": "Drive Routines",
+      "description": "Parked ID7 UI preview. Dummy Adaptive and Fixed choices.",
+      "version": "0.1.6",
       "artifact": {
-        "name": "deano_entry_return_preview@0.1.5.tgz",
-        "size": 20138,
-        "sha256": "91269f9c811a53bb9dff2c2d424216d73bc5c52587e083c7039b5f8207e98dc1",
-        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.5.src.tgz"
+        "name": "deano_entry_return_preview@0.1.6.tgz",
+        "size": 20137,
+        "sha256": "2c3ba0975ddfb49240475a75f71e27544c5c0de0d71609af5de2a4564a286ff3",
+        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.6.src.tgz"
       },
       "build": "unit",
       "uninstallable": true,
