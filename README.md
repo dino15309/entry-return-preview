@@ -2,7 +2,7 @@
 
 Manual-launch, UI-only iDrive 7 preview. It does not control seats or heating and has no Seats or Comfort dependency.
 
-**0.1.4** is the parked test candidate for the startup lifecycle. It keeps the 0.1.3 tile, screen, and dummy settings. The SDK readiness acknowledgement and first-launch handling passed offline with a synthetic SDK. Native startup and rotary behavior still need a parked check.
+**0.1.5** is the parked test candidate. It adds a compact Drive Routines launcher icon and carries forward the 0.1.4 startup fix. Native launcher appearance, startup, and rotary behavior still need a parked check.
 
 - [Packaging and release checks](docs/PACKAGING.md)
 - [0.1.3 packaging comparison](docs/PACKAGING.md#013-parked-candidate)
