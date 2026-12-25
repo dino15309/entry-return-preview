@@ -60,3 +60,11 @@ After a separately approved parked install, test these in order:
 Drive Routines is the display name in the Store catalog, native launcher and page heading. The launcher and heading resolve the same title in en_GB and en_US. The app ID, tile and resource UUIDs, Store source URL, compact G22 icon, and UI-only runtime carry forward from 0.1.5.
 
 During a separately authorized parked check, refresh the existing Store source and confirm **Drive Routines 0.1.6**. After updating, verify the launcher name and icon size. Try rotary highlight in the launcher before tapping. Open the tile and verify the **Drive Routines** heading. Turn to Fixed to preview it, press to save, and use Back to leave the screen. Offline checks establish the shipped names and resource wiring. Native display and rotary behavior require the parked check.
+
+## 0.1.7 startup release
+
+The app requests foreground status before acknowledging readiness without waiting for the status promise. It reports visibility before opening and accepts input once the screen is visible. It handles stack changes and repaints the saved choice on HMI restoration. Missing RHMI gets an acknowledgement without opening a page. Fixed SDK log messages identify startup, status and opening failures. A ten-second limit applies to each startup step and the wait for a visible screen. A failed open allows a fresh user launch.
+
+Parked check: refresh the existing Store source and confirm Drive Routines 0.1.7. Follow the Store prompts. Try rotary focus on the tile, then press once. Record whether the heading appears and how long it takes. If rotary focus fails, try touch separately. Highlight Fixed, verify Adaptive remains saved, then press to select Fixed. Use Back, reopen and check the saved value within the same app session. If loading persists, record the time, input method and last available ERUI milestone. The offline tests use a synthetic SDK. Native startup and input require an in-car check.
+
+The [0.1.6 catalog](https://github.com/dino15309/entry-return-preview/blob/69b7437d8ea0664c91f843c0b547bb61d88a2883/catalog.json) and versioned archive remain available for reference.

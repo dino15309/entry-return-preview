@@ -17,13 +17,18 @@ class EntryReturnPreview extends OnlineApp {
         this.stopped = false;
         this.pendingLaunch = false;
         this.openRequested = false;
-        this.firstError = false;
+        this.errors = new Set();
+        this.reportedVisible = false;
+        this.foregroundRegistered = false;
+        this.openTimer = null;
+        this.startTimer = null;
         this.milestones = new Set();
         this.stage = 'start';
-        this.on('error', () => this.stop(this.stage));
+        this.on('error', () => this.fail('SDK event'));
         this.on('shutdown', () => this.stop());
         this.on('initialized', () => {
             if (this.initializing || this.stopped) return;
+            clearTimeout(this.startTimer);
             this.initializing = true;
             this.initialize().catch(() => this.stop(this.stage));
         });
@@ -47,48 +52,116 @@ class EntryReturnPreview extends OnlineApp {
     }
 
     fail(stage) {
-        if (this.firstError) return;
-        this.firstError = true;
+        if (this.errors.has(stage)) return;
+        this.errors.add(stage);
         // Stage names are fixed. SDK errors can contain runtime data.
-        logger.error('Entry Return: first error at ' + stage);
+        logger.error('Entry Return: error at ' + stage);
     }
 
     stop(stage) {
+        clearTimeout(this.startTimer);
+        clearTimeout(this.openTimer);
         this.stopped = true;
         this.ready = this.active = this.pendingLaunch = false;
         if (stage) this.fail(stage);
     }
 
-    async open() {
-        if (this.openRequested || this.stopped) return;
-        this.openRequested = true;
-        this.note('opening screen');
+    // A stalled SDK operation must not keep the app waiting indefinitely.
+    async step(stage, invoke) {
+        this.stage = stage;
+        this.note('begin ' + stage);
+        let timer;
+        const timeout = new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('timeout')), 10000);
+        });
         try {
-            await this.rhmiApplication.openEntryState(tileId);
+            await Promise.race([invoke(), timeout]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    // Status reporting is advisory. Never put it on the readiness path.
+    report(stage, invoke) {
+        this.note('begin ' + stage);
+        const timer = setTimeout(() => this.fail(stage + ' timeout'), 10000);
+        timer.unref();
+        try {
+            Promise.resolve(invoke()).then(() => clearTimeout(timer), () => {
+                clearTimeout(timer);
+                this.fail(stage);
+            });
         } catch (err) {
-            this.openRequested = false;
-            this.fail('open screen');
+            clearTimeout(timer);
+            this.fail(stage);
+        }
+    }
+
+    registerForeground() {
+        if (this.foregroundRegistered) return;
+        this.foregroundRegistered = true;
+        this.report('register foreground', () => this.registerActive());
+    }
+
+    reportVisible() {
+        if (this.reportedVisible) return;
+        this.registerForeground();
+        this.reportedVisible = true;
+        this.report('register visible', () => this.registerHmiVisible());
+    }
+
+    open() {
+        if (this.openRequested || this.stopped || !this.ready) return;
+        this.openRequested = true;
+        this.reportVisible();
+        this.note('opening screen');
+        const failed = stage => {
+            if (this.stopped) return;
+            this.fail(stage);
+            if (this.openTimer !== timer) return;
+            this.setVisible(false);
+        };
+        const timer = setTimeout(() => failed('screen visible timeout'), 10000);
+        timer.unref();
+        this.openTimer = timer;
+        try {
+            Promise.resolve(this.rhmiApplication.openEntryState(tileId))
+                .catch(() => failed('open screen'));
+        } catch (err) {
+            failed('open screen');
         }
     }
 
     setVisible(visible) {
-        if (!this.ready || this.stopped || this.active === visible) return;
-        this.active = visible;
-        this.openRequested = visible;
-        if (visible) this.note('screen visible');
-        Promise.resolve().then(() => {
-            if (this.stopped || this.active !== visible) return;
-            return Promise.all(visible
-                ? [this.registerActive(), this.registerHmiVisible()]
-                : [this.unregisterHmiVisible(), this.registerInactive()]);
-        }).catch(() => this.fail('visibility status'));
+        if (!this.ready || this.stopped) return;
+        clearTimeout(this.openTimer);
+        this.openTimer = null;
+        this.active = this.openRequested = visible;
+        if (visible) {
+            this.note('screen visible');
+            this.reportVisible();
+        } else {
+            if (this.reportedVisible) {
+                this.report('unregister visible', () => this.unregisterHmiVisible());
+            }
+            if (this.foregroundRegistered) {
+                this.report('unregister foreground', () => this.registerInactive());
+            }
+            this.reportedVisible = this.foregroundRegistered = false;
+        }
     }
 
     async initialize() {
         this.stage = 'resolve UI';
         this.note('SDK initialized event');
         const rhmi = this.rhmiApplication;
-        if (!rhmi) throw new Error('missing RHMI');
+        if (!rhmi) {
+            this.fail('missing RHMI');
+            await this.step('acknowledge ready', () => this.initialized());
+            if (!this.stopped) this.note('ready acknowledged without UI');
+            this.stop();
+            return;
+        }
         const tile = this.getEntryPoints().find(point => point.getDescription().uuid === tileId);
         const screen = rhmi.getByName('EntryReturnPreview');
         const status = rhmi.getByName('EntryReturnStatus');
@@ -114,40 +187,48 @@ class EntryReturnPreview extends OnlineApp {
             this.setVisible(!!(event && on(event.visible)));
             if (this.active) return paint();
         });
-        this.stage = 'update resources';
-        await screen.updateResources();
+        rhmi.on('applicationStackChanged', stack => {
+            if (!this.ready || this.stopped || !stack || !Object.keys(stack).length) return;
+            if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
+                this.reportVisible();
+            } else {
+                this.setVisible(false);
+            }
+        });
+        rhmi.on('restoreHmi', () => {
+            if (this.active && !this.stopped) paint();
+        });
+        await this.step('update resources', () => screen.updateResources());
         if (this.stopped) return;
         this.note('resources ready');
-        this.stage = 'initialize tile';
-        await tile.init();
+        await this.step('initialize tile', () => tile.init());
         if (this.stopped) return;
-        this.stage = 'map tile';
-        await rhmi.mapEntryState(tileId, screen);
+        await this.step('map tile', () => rhmi.mapEntryState(tileId, screen));
         if (this.stopped) return;
-        this.stage = 'enable tile';
-        await tile.setAvailability('ENABLED');
+        await this.step('enable tile', () => tile.setAvailability('ENABLED'));
         if (this.stopped) return;
         this.note('tile enabled');
-        this.stage = 'register foreground';
+        this.stage = 'resolve foreground';
         const visibility = this.getVisibilityData && this.getVisibilityData();
         const lastEntry = () => this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid();
         if (foreground.includes((visibility && visibility.reason) || this.startReason)
                 || this.pendingLaunch || lastEntry() === tileId) {
-            await this.registerActive();
+            this.registerForeground();
         }
         if (this.stopped) return;
-        this.stage = 'acknowledge ready';
-        await this.initialized();
+        await this.step('acknowledge ready', () => this.initialized());
         if (this.stopped) return;
         this.ready = true;
         this.note('ready acknowledged');
         this.stage = 'runtime';
         const launch = this.pendingLaunch || lastEntry() === tileId;
         this.pendingLaunch = false;
-        if (launch) await this.open();
+        if (launch) this.open();
     }
 }
 
 const app = new EntryReturnPreview();
 app.note('starting');
+app.startTimer = setTimeout(() => app.stop('SDK initialized event timeout'), 10000);
+app.startTimer.unref();
 Promise.resolve().then(() => app.start()).catch(() => app.stop('start'));

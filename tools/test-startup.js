@@ -38,7 +38,7 @@ async function fixture(options) {
         constructor() {
             super();
             app = this;
-            this.rhmiApplication = options.missingHost ? null : {
+            this.rhmiApplication = options.missingHost ? null : Object.assign(new EventEmitter(), {
                 getByName: name => cells[name],
                 async mapEntryState(id, state) {
                     assert.strictEqual(id, tileId);
@@ -48,19 +48,31 @@ async function fixture(options) {
                 async openEntryState(id) {
                     assert.strictEqual(id, tileId);
                     calls.push('opened');
+                    if (options.open) return options.open;
                     if (options.openError && calls.filter(call => call === 'opened').length === 1) {
                         throw new Error('private synthetic input');
                     }
                 },
-            };
+            });
         }
-        async start() { calls.push('start'); this.emit('initialized'); }
+        async start() { calls.push('start'); if (!options.noEvent) this.emit('initialized'); }
         getEntryPoints() { return options.missingTile ? [] : [tile]; }
         getVisibilityData() { return { reason: options.reason }; }
         getLastExecutedEntryPointUuid() { return options.last; }
-        async registerActive() { calls.push('active'); }
-        async initialized() { calls.push('ready'); }
-        async registerHmiVisible() { calls.push('visible'); }
+        async registerActive() {
+            calls.push('active');
+            if (options.activeError) throw new Error('private synthetic input');
+            return options.active;
+        }
+        async initialized() {
+            calls.push('ready');
+            if (options.readyError) throw new Error('private synthetic input');
+            return options.ready;
+        }
+        async registerHmiVisible() {
+            calls.push('visible');
+            if (options.visibleError) throw new Error('private synthetic input');
+        }
         async unregisterHmiVisible() { calls.push('hidden'); }
         async registerInactive() { calls.push('inactive'); }
     }
@@ -87,7 +99,7 @@ async function main() {
     cold.app.emit('initialized');
     await flush();
     assert.deepStrictEqual(cold.calls, ['start', 'resources', 'tile init', 'mapped', 'enabled',
-        'active', 'ready', 'opened']);
+        'active', 'ready', 'visible', 'opened']);
     console.log('PASS cold tap, acknowledgement order, duplicates and mismatched UUID');
 
     cold.fixed.emit('action');
@@ -123,19 +135,103 @@ async function main() {
     const recovered = await fixture({ last: tileId, reason: 'ENTRY_POINT' });
     recovered.releaseResources();
     await flush();
-    assert.deepStrictEqual(recovered.calls.slice(-3), ['active', 'ready', 'opened']);
+    assert.deepStrictEqual(recovered.calls.slice(-4), ['active', 'ready', 'visible', 'opened']);
     console.log('PASS normal startup and cold launch recovered from SDK');
 
-    for (const options of [{ setupError: true }, { missingHost: true }, { missingTile: true }]) {
+    for (const options of [{ setupError: true }, { missingTile: true }]) {
         const failed = await fixture(options);
         failed.releaseResources();
         await flush();
         failed.app.emit('error', new Error('private synthetic input'));
         failed.app.emit('entryPointExecute', tileId);
-        assert.deepStrictEqual(failed.errors, ['Entry Return: first error at ' +
-            (options.setupError ? 'initialize tile' : 'resolve UI')]);
+        assert.deepStrictEqual(failed.errors, ['Entry Return: error at ' +
+            (options.setupError ? 'initialize tile' : 'resolve UI'), 'Entry Return: error at SDK event']);
         assert(!failed.calls.includes('ready') && !failed.calls.includes('opened'));
     }
+    const missing = await fixture({ missingHost: true, last: tileId });
+    await flush();
+    assert.deepStrictEqual(missing.calls, ['start', 'ready']);
+    assert.deepStrictEqual(missing.errors, ['Entry Return: error at missing RHMI']);
+    assert(missing.app.stopped);
+
+    let releaseReady;
+    let releaseActive;
+    const delayed = await fixture({
+        reason: 'ENTRY_POINT',
+        active: new Promise(resolve => { releaseActive = resolve; }),
+        ready: new Promise(resolve => { releaseReady = resolve; }),
+    });
+    delayed.releaseResources();
+    await flush();
+    assert.deepStrictEqual(delayed.calls.slice(-2), ['active', 'ready']);
+    delayed.app.emit('entryPointExecute', tileId);
+    delayed.app.emit('error', new Error('private synthetic input'));
+    await flush();
+    assert(!delayed.calls.includes('opened'));
+    releaseReady();
+    await flush();
+    assert.deepStrictEqual(delayed.calls.slice(-2), ['visible', 'opened']);
+    releaseActive();
+    delayed.screen.emit('visible', { visible: true });
+    const rhmi = delayed.app.rhmiApplication;
+    rhmi.emit('applicationStackChanged', {});
+    rhmi.emit('applicationStackChanged', { ROOT_APP: {} });
+    rhmi.emit('restoreHmi');
+    await flush();
+    assert.strictEqual(delayed.calls.filter(call => call === 'Saved: Adaptive').length, 2);
+    rhmi.emit('applicationStackChanged', { OTHER: {} });
+    assert(!delayed.app.active);
+    delayed.app.emit('entryPointExecute', tileId);
+    assert.strictEqual(delayed.calls.filter(call => call === 'opened').length, 2);
+    console.log('PASS pending active, delayed acknowledgement, SDK warning, stack, restore and re-entry');
+
+    const errors = await fixture({ last: tileId, activeError: true, visibleError: true });
+    errors.releaseResources();
+    await flush();
+    assert(errors.calls.includes('opened'));
+    assert.deepStrictEqual(errors.errors, ['Entry Return: error at register foreground',
+        'Entry Return: error at register visible']);
+    const rejected = await fixture({ last: tileId, readyError: true });
+    rejected.releaseResources();
+    await flush();
+    assert.deepStrictEqual(rejected.errors, ['Entry Return: error at acknowledge ready']);
+    assert(!rejected.calls.includes('opened'));
+
+    let rejectOpen;
+    const late = await fixture({ last: tileId, open: new Promise((resolve, reject) => { rejectOpen = reject; }) });
+    late.releaseResources();
+    await flush();
+    late.screen.emit('visible', { visible: true });
+    rejectOpen(new Error('private synthetic input'));
+    await flush();
+    assert(late.app.active);
+    assert.deepStrictEqual(late.errors, ['Entry Return: error at open screen']);
+
+    // Accelerate the watchdog only for the timeout cases.
+    const originalTimer = global.setTimeout;
+    global.setTimeout = (fn, ms) => originalTimer(fn, ms === 10000 ? 20 : ms);
+    try {
+        const silent = await fixture({ noEvent: true });
+        const stalled = await fixture({ last: tileId, ready: new Promise(() => {}) });
+        stalled.releaseResources();
+        const noScreen = await fixture({ last: tileId, active: new Promise(() => {}) });
+        noScreen.releaseResources();
+        await new Promise(resolve => originalTimer(resolve, 70));
+        assert(silent.app.stopped);
+        assert.deepStrictEqual(silent.errors, ['Entry Return: error at SDK initialized event timeout']);
+        assert(stalled.app.stopped && !stalled.calls.includes('opened'));
+        assert.deepStrictEqual(stalled.errors, ['Entry Return: error at acknowledge ready']);
+        assert(noScreen.errors.includes('Entry Return: error at register foreground timeout'));
+        assert(noScreen.errors.includes('Entry Return: error at screen visible timeout'));
+        assert.strictEqual(noScreen.calls.filter(call => call === 'opened').length, 1);
+        noScreen.app.emit('entryPointExecute', tileId);
+        assert.strictEqual(noScreen.calls.filter(call => call === 'opened').length, 2);
+        noScreen.app.emit('shutdown');
+    } finally {
+        global.setTimeout = originalTimer;
+    }
+    console.log('PASS missing RHMI, status and readiness failures, bounded timeouts and manual retry');
+
     const retry = await fixture({ openError: true });
     retry.releaseResources();
     await flush();
@@ -144,14 +240,13 @@ async function main() {
     retry.app.emit('entryPointExecute', tileId);
     await flush();
     assert.strictEqual(retry.calls.filter(call => call === 'opened').length, 2);
-    assert.deepStrictEqual(retry.errors, ['Entry Return: first error at open screen']);
+    assert.deepStrictEqual(retry.errors, ['Entry Return: error at open screen']);
     const stopped = await fixture({ last: tileId });
     stopped.app.emit('shutdown');
     stopped.releaseResources();
     await flush();
     assert(!stopped.calls.includes('ready') && !stopped.calls.includes('opened'));
-    console.log('PASS setup failures, sanitized first error, open retry and shutdown');
+    console.log('PASS setup failures, sanitized errors, open retry and shutdown');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
-
