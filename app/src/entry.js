@@ -3,6 +3,16 @@
 const started = process.hrtime();
 const emitted = new Set();
 let logger;
+let localLog;
+try {
+    // OAP starts in the app's data directory. Keep only the current run.
+    const fs = require('fs');
+    const file = 'deano_entry_return_preview.log';
+    fs.writeFileSync(file, '', { mode: 0o600 });
+    localLog = line => fs.appendFileSync(file, line + '\n');
+} catch (err) {
+    // The console and SDK logger remain available on read-only hosts.
+}
 function trace(stage, error) {
     if (emitted.has(stage) || emitted.size >= 64) return;
     emitted.add(stage);
@@ -20,7 +30,10 @@ function trace(stage, error) {
             : 'details withheld';
         detail = ' ' + kind + ' ' + reason;
     }
-    const line = 'Drive Routines 0.1.8 +' + ms + 'ms ' + stage + detail;
+    const line = 'Drive Routines 0.1.9 +' + ms + 'ms ' + stage + detail;
+    if (localLog) {
+        try { localLog(line); } catch (err) { localLog = null; }
+    }
     try { console.error(line); } catch (err) { /* SDK logging may still work. */ }
     if (logger) {
         try { logger.info(line); } catch (err) { /* Keep the console trace. */ }
@@ -56,6 +69,8 @@ class EntryReturnPreview extends OnlineApp {
         this.stopped = false;
         this.pendingLaunch = new Set();
         this.acknowledged = false;
+        this.binding = false;
+        this.handlersAttached = false;
         this.tileId = null;
         this.openRequested = false;
         this.errors = new Set();
@@ -83,7 +98,13 @@ class EntryReturnPreview extends OnlineApp {
             return this.open();
         });
         this.on('changeVisibility', data => {
-            if (data && data.visible === false) this.setVisible(false);
+            if (!data || this.stopped) return;
+            if (on(data.visible)) {
+                this.note('foreground visibility');
+                this.resumeScreen();
+            } else if (data.visible === false) {
+                this.setVisible(false);
+            }
         });
     }
 
@@ -195,25 +216,39 @@ class EntryReturnPreview extends OnlineApp {
     }
 
     resumeScreen() {
-        if (!this.acknowledged || this.ready || !this.rhmiApplication || this.binding || this.stopped) return;
-        this.bindScreen().catch(err => this.stop(this.stage, err));
+        if (!this.acknowledged || this.ready || this.binding || this.stopped) return;
+        if (!this.rhmiApplication) return;
+        this.bindScreen().catch(err => {
+            if (this.stopped) return;
+            this.fail(this.stage, err);
+            // Only retry on a fresh event, before any handlers were attached.
+            if (!this.handlersAttached) this.binding = false;
+        });
     }
 
     async initialize() {
         this.stage = 'resolve UI';
         this.note('SDK initialized event');
-        const cfg = this.config || this._config;
-        const flag = key => cfg && typeof cfg[key] === 'boolean' ? String(cfg[key]) : 'unknown';
-        this.note('config RHMI=' + flag('rhmiLoadingEnabled') + ' entry=' + flag('entryPointLoadingEnabled'));
-        if (!this.rhmiApplication) {
-            this.note('screenless startup');
-            await this.step('acknowledge ready', () => this.initialized());
-            if (!this.stopped) this.note('ready acknowledged without UI');
-            this.acknowledged = true;
-            this.resumeScreen();
-            return;
+        try {
+            const cfg = this.config || this._config;
+            const flag = key => cfg && typeof cfg[key] === 'boolean' ? String(cfg[key]) : 'unknown';
+            this.note('config RHMI=' + flag('rhmiLoadingEnabled') + ' entry=' + flag('entryPointLoadingEnabled'));
+        } catch (err) {
+            this.fail('read config', err);
         }
-        await this.bindScreen();
+        try {
+            const visibility = this.getVisibilityData && this.getVisibilityData();
+            const foregroundStart = foreground.includes((visibility && visibility.reason) || this.startReason);
+            if (foregroundStart) this.registerForeground();
+        } catch (err) {
+            this.fail('resolve foreground', err);
+        }
+        await this.step('acknowledge ready', () => this.initialized());
+        if (this.stopped) return;
+        this.acknowledged = true;
+        this.note('ready acknowledged');
+        if (!this.rhmiApplication) this.note('screenless startup');
+        this.resumeScreen();
     }
 
     async bindScreen() {
@@ -222,7 +257,7 @@ class EntryReturnPreview extends OnlineApp {
         const rhmi = this.rhmiApplication;
         const description = this.appDescription && this.appDescription.application;
         const entries = description && description.entryPoints;
-        if (!Array.isArray(entries) || entries.length !== 1 || entries[0].name !== appId ||
+        if (!Array.isArray(entries) || entries.length !== 1 || (description.name && description.name !== appId) ||
                 typeof entries[0].uuid !== 'string' || !uuid.test(entries[0].uuid)) {
             throw new Error('missing entry point or component');
         }
@@ -252,6 +287,17 @@ class EntryReturnPreview extends OnlineApp {
         const paint = focus => Promise.resolve().then(() => status.setValue(0, 'Text',
             'Saved: ' + this.saved + (focus ? '  |  Preview: ' + focus : ''), 'Text'))
             .catch(() => this.fail('paint'));
+        await this.step('update resources', () => screen.updateResources());
+        if (this.stopped) return;
+        this.note('resources ready');
+        await this.step('initialize tile', () => tile.init());
+        if (this.stopped) return;
+        await this.step('map tile', () => rhmi.mapEntryState(tileId, screen));
+        if (this.stopped) return;
+        await this.step('enable tile', () => tile.setAvailability('ENABLED'));
+        if (this.stopped) return;
+        this.note('tile enabled');
+        this.handlersAttached = true;
         rows.forEach((row, i) => {
             row.on('focus', event => {
                 const focused = event && on(event.value);
@@ -278,33 +324,18 @@ class EntryReturnPreview extends OnlineApp {
         rhmi.on('restoreHmi', () => {
             if (this.active && !this.stopped) paint();
         });
-        await this.step('update resources', () => screen.updateResources());
-        if (this.stopped) return;
-        this.note('resources ready');
-        await this.step('initialize tile', () => tile.init());
-        if (this.stopped) return;
-        await this.step('map tile', () => rhmi.mapEntryState(tileId, screen));
-        if (this.stopped) return;
-        await this.step('enable tile', () => tile.setAvailability('ENABLED'));
-        if (this.stopped) return;
-        this.note('tile enabled');
-        this.stage = 'resolve foreground';
-        const visibility = this.getVisibilityData && this.getVisibilityData();
-        const lastEntry = () => this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid();
-        if (foreground.includes((visibility && visibility.reason) || this.startReason)
-                || this.pendingLaunch.has(tileId) || lastEntry() === tileId) {
-            this.registerForeground();
-        }
-        if (this.stopped) return;
-        if (!this.acknowledged) await this.step('acknowledge ready', () => this.initialized());
-        if (this.stopped) return;
-        this.acknowledged = true;
         this.ready = true;
-        this.note('ready acknowledged');
         this.stage = 'runtime';
-        const launch = this.pendingLaunch.has(tileId) || lastEntry() === tileId;
+        let last;
+        try {
+            last = this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid();
+        } catch (err) {
+            this.fail('last entry', err);
+        }
+        const launch = this.pendingLaunch.has(tileId) || last === tileId;
         this.pendingLaunch.clear();
         if (launch) this.open();
+        else this.note('waiting for matching entry');
     }
 }
 

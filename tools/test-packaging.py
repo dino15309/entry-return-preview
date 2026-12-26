@@ -21,6 +21,11 @@ class PackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             checker.validate_source(self.files)
 
+    def test_mismatched_rhmi_ids(self):
+        path = "package/rhmiData/uiDescriptions/ID7/application.xml"
+        self.files[path] = self.files[path].replace(b'id="6123"', b'id="6124"')
+        self.assert_rejected("RHMI XML/JSON ID")
+
     def test_current_source(self):
         checker.validate_source(self.files)
 

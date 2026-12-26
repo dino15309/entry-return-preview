@@ -6,12 +6,12 @@
       "kind": "app",
       "title": "Drive Routines",
       "description": "Parked ID7 UI preview. Dummy Adaptive and Fixed choices.",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "artifact": {
-        "name": "deano_entry_return_preview@0.1.8.tgz",
-        "size": 21814,
-        "sha256": "aa4ce383e147623f2aec00a8c290aca613f254a0acd2b57cce9c3c359b66be78",
-        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.8.src.tgz"
+        "name": "deano_entry_return_preview@0.1.9.tgz",
+        "size": 22123,
+        "sha256": "83ca32e906f6fbeb0eaabf7bf5c5de52ca69966bc7d92234028f59bfa07279b9",
+        "url": "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/packages/deano_entry_return_preview%400.1.9.src.tgz"
       },
       "build": "unit",
       "uninstallable": true,

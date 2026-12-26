@@ -9,6 +9,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 from uuid import UUID
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://raw.githubusercontent.com/dino15309/entry-return-preview/main/"
@@ -163,6 +164,19 @@ def validate_source(files):
         for field in ("applicationFilePath", "uiDescriptionFilePath"):
             check(re.fullmatch(r"\./uiDescriptions/ID7/[\w.-]+\.(xml|json)", desc[field]), "Invalid UI path")
             expected.add(prefix + desc[field][2:])
+        if app_id == "deano_entry_return_preview":
+            xml = ElementTree.fromstring(files[prefix + desc["applicationFilePath"][2:]])
+            layout = json_at(files, prefix + desc["uiDescriptionFilePath"][2:])
+            nodes = [node for node in xml.iter() if node.tag in ("container", "component")]
+            xml_types = {node.get("id"): node.get("type") for node in nodes}
+            json_types = {}
+            for state_id, state in layout["containers"].items():
+                json_types[state_id] = state["type"]
+                for key, component in state["components"].items():
+                    check(key not in json_types, "Duplicate RHMI ID")
+                    json_types[key] = component["type"]
+            check(len(nodes) == len(xml_types) and xml_types == json_types,
+                  "RHMI XML/JSON ID or type mismatch")
     for group in rhmi["variantGroups"]:
         for field, directory in (("stringsPath", "texts"), ("resourcesPath", "images")):
             check(group[field] == "./variantGroups/Common/" + directory, "Unexpected resource layout")

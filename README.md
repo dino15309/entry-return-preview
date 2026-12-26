@@ -2,8 +2,9 @@
 
 Manual-launch, UI-only iDrive 7 preview. It does not control seats or heating and has no Seats or Comfort dependency.
 
-**0.1.8** is the parked startup test candidate. The native launcher, page heading and MGU Store listing say **Drive Routines**. The app carries forward the compact G22 icon and the dummy Adaptive and Fixed choices.
+**0.1.9** is the parked startup test candidate. The native launcher, page heading and MGU Store listing say **Drive Routines**. The app carries forward the compact G22 icon and the dummy Adaptive and Fixed choices.
 
+- [0.1.9 readiness and parked check](docs/PACKAGING.md#019-readiness)
 - [0.1.8 startup tracing and parked check](docs/PACKAGING.md#018-startup-tracing)
 - [0.1.7 startup changes and parked check](docs/PACKAGING.md#017-startup-release)
 - [Packaging and release checks](docs/PACKAGING.md)

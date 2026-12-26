@@ -14,7 +14,7 @@ const donor = path.join(out, 'synthetic-sdk.js');
 fs.writeFileSync(donor,
     '(function(){function r(modules,cache,entries){' +
     'function load(id){if(!cache[id]){var pair=modules[id];var mod=cache[id]={exports:{}};' +
-    'pair[0](function(name){return load(pair[1][name]);},mod,mod.exports);}' +
+    'pair[0](function(name){return name==="fs"?require("fs"):load(pair[1][name]);},mod,mod.exports);}' +
     'return cache[id].exports;}entries.forEach(load);return load;}return r})()(' +
     '{1:[function(){},{"oap-sdk/src/core/OnlineApp.js":2,"oap-sdk/src/logging/logging":3}],' +
     '2:[function(require,module){module.exports=global.previewStartup.OnlineApp;},{}],' +
@@ -41,5 +41,5 @@ if (m.sdk.indexOf('oap-sdk/src/logging/logging') !== -1) {
         fs.writeFileSync(path.join(js, name), member.data);
     }
     execFileSync(process.execPath, [path.join(__dirname, 'test-startup.js'), path.join(js, 'runner.js')],
-        { stdio: 'inherit' });
+        { cwd: testRoot, stdio: 'inherit' });
 }
