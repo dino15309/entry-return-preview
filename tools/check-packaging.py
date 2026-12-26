@@ -149,7 +149,11 @@ def validate_source(files):
     check(len(entries) == 1 and entries[0]["name"] == app_id, "Expected one matching native tile")
     ids = [rhmi["uuid"], rhmi["stringBundleUuid"], rhmi["resourceBundleUuid"], entries[0]["uuid"]]
     check(all(str(UUID(u, version=4)) == u for u in ids) and len(set(ids)) == len(ids)
-          and entries[0]["uuid"].encode() in files[modules[0]],
+          and (entries[0]["uuid"].encode() in files[modules[0]]
+               or (app_id == "deano_entry_return_preview"
+                   and entries[0]["uuid"] == "63951d22-ffd9-4afd-a10e-758e4e25ce82"
+                   and b"const appId = 'deano_entry_return_preview';" in files[modules[0]]
+                   and b"this.appDescription" in files[modules[0]])),
           "Invalid, duplicate or inconsistent application/bundle/tile UUID")
     expected = {"mgu-app.json", "package/package.json", "package/rhmiData/application.json", *modules}
     expected.update("package/" + name for name in INSTALL_FILES)

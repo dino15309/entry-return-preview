@@ -10,6 +10,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 
 async function fixture(options) {
     const calls = [];
+    const id = options.id || tileId;
     const errors = [];
     const notes = [];
     let releaseResources;
@@ -19,7 +20,7 @@ async function fixture(options) {
     const fixed = new EventEmitter();
     screen.updateResources = () => { calls.push('resources'); return resources; };
     const tile = {
-        getDescription: () => ({ uuid: tileId }),
+        getDescription: () => ({ uuid: id }),
         async init() {
             calls.push('tile init');
             if (options.setupError) throw new Error('private synthetic input');
@@ -38,15 +39,17 @@ async function fixture(options) {
         constructor() {
             super();
             app = this;
-            this.rhmiApplication = options.missingHost ? null : Object.assign(new EventEmitter(), {
+            this.appDescription = { application: { entryPoints: [{ name: 'deano_entry_return_preview', uuid: id }] } };
+            if (options.badOwner) this.appDescription.application.entryPoints[0].name = 'other';
+            this.host = Object.assign(new EventEmitter(), {
                 getByName: name => cells[name],
                 async mapEntryState(id, state) {
-                    assert.strictEqual(id, tileId);
+                    assert.strictEqual(id, options.id || tileId);
                     assert.strictEqual(state, screen);
                     calls.push('mapped');
                 },
                 async openEntryState(id) {
-                    assert.strictEqual(id, tileId);
+                    assert.strictEqual(id, options.id || tileId);
                     calls.push('opened');
                     if (options.open) return options.open;
                     if (options.openError && calls.filter(call => call === 'opened').length === 1) {
@@ -54,9 +57,10 @@ async function fixture(options) {
                     }
                 },
             });
+            this.rhmiApplication = options.missingHost ? null : this.host;
         }
         async start() { calls.push('start'); if (!options.noEvent) this.emit('initialized'); }
-        getEntryPoints() { return options.missingTile ? [] : [tile]; }
+        getEntryPoints() { return options.missingTile ? [] : options.duplicate ? [tile, tile] : [tile]; }
         getVisibilityData() { return { reason: options.reason }; }
         getLastExecutedEntryPointUuid() { return options.last; }
         async registerActive() {
@@ -78,7 +82,12 @@ async function fixture(options) {
     }
     global.previewStartup = {
         OnlineApp: MockOnlineApp,
-        logger: { info: note => notes.push(note), error: message => errors.push(message) },
+        logger: { info: note => {
+            assert(!note.includes('private synthetic input'));
+            notes.push(note);
+            const match = note.match(/error at (.*?)(?: Error |$)/);
+            if (match) errors.push('Entry Return: error at ' + match[1]);
+        }, error: message => errors.push(message) },
     };
     delete require.cache[runner];
     delete require.cache[bundle];
@@ -88,6 +97,27 @@ async function fixture(options) {
 }
 
 async function main() {
+    const original = console.error;
+    const early = [];
+    console.error = line => early.push(line);
+    try {
+        for (const fail of ['import', 'constructor']) {
+            global.previewStartup = {
+                get OnlineApp() {
+                    if (fail === 'import') throw new TypeError('private synthetic input');
+                    return class { constructor() { throw new Error('private synthetic input'); } };
+                },
+                logger: { info() {} },
+            };
+            assert.throws(() => require(runner));
+        }
+        assert(early.some(line => line.includes('failed import OnlineApp')));
+        assert(early.some(line => line.includes('constructor failed')));
+        assert(!early.some(line => line.includes('private synthetic input')));
+        console.log('PASS pre-import and constructor tracing, sanitized failures');
+    } finally {
+        console.error = original;
+    }
     const cold = await fixture({ last: tileId, reason: 'ENTRY_POINT' });
     cold.app.emit('entryPointExecute', tileId);
     cold.app.emit('entryPointExecute', 'other');
@@ -138,7 +168,7 @@ async function main() {
     assert.deepStrictEqual(recovered.calls.slice(-4), ['active', 'ready', 'visible', 'opened']);
     console.log('PASS normal startup and cold launch recovered from SDK');
 
-    for (const options of [{ setupError: true }, { missingTile: true }]) {
+    for (const options of [{ setupError: true }, { missingTile: true }, { duplicate: true }, { badOwner: true }]) {
         const failed = await fixture(options);
         failed.releaseResources();
         await flush();
@@ -151,8 +181,26 @@ async function main() {
     const missing = await fixture({ missingHost: true, last: tileId });
     await flush();
     assert.deepStrictEqual(missing.calls, ['start', 'ready']);
-    assert.deepStrictEqual(missing.errors, ['Entry Return: error at missing RHMI']);
-    assert(missing.app.stopped);
+    assert(!missing.app.stopped);
+    missing.app.rhmiApplication = missing.app.host;
+    missing.app.emit('entryPointExecute', tileId);
+    missing.releaseResources();
+    await flush();
+    assert.strictEqual(missing.calls.filter(c => c === 'ready').length, 1);
+    assert(missing.calls.includes('opened'));
+    const otherId = '11111111-2222-4333-8444-555555555555';
+    const dynamic = await fixture({ id: otherId, last: otherId });
+    const earlyTap = await fixture({ id: otherId });
+    earlyTap.app.emit('entryPointExecute', tileId);
+    earlyTap.app.emit('entryPointExecute', otherId);
+    earlyTap.releaseResources();
+    await flush();
+    assert(earlyTap.calls.includes('opened'));
+    dynamic.releaseResources();
+    await flush();
+    assert(dynamic.calls.includes('opened'));
+    assert(dynamic.notes.some(n => n.includes('selected unique app entry ' + otherId)));
+    console.log('PASS screenless resume, manager UUID and unique ownership');
 
     let releaseReady;
     let releaseActive;

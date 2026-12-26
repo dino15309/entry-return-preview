@@ -68,3 +68,9 @@ The app requests foreground status before acknowledging readiness without waitin
 Parked check: refresh the existing Store source and confirm Drive Routines 0.1.7. Follow the Store prompts. Try rotary focus on the tile, then press once. Record whether the heading appears and how long it takes. If rotary focus fails, try touch separately. Highlight Fixed, verify Adaptive remains saved, then press to select Fixed. Use Back, reopen and check the saved value within the same app session. If loading persists, record the time, input method and last available ERUI milestone. The offline tests use a synthetic SDK. Native startup and input require an in-car check.
 
 The [0.1.6 catalog](https://github.com/dino15309/entry-return-preview/blob/69b7437d8ea0664c91f843c0b547bb61d88a2883/catalog.json) and versioned archive remain available for reference.
+
+## 0.1.8 startup tracing
+
+A screenless start acknowledges once and can bind a later RHMI host on entry execution. The manager must supply exactly one matching UUID from the app description. The app emits bounded startup milestones to stderr and, once available, the SDK logger. Config flags show unknown when unavailable. The standard linker path remains in use because the stock donor could not be fingerprinted offline.
+
+While parked, refresh the existing source and confirm Drive Routines 0.1.8. Follow the Store prompts. Note the time of one launch and the input method. Open Settings → Logs → journal and download that item promptly. Keep the lines matching Drive Routines 0.1.8, ERUI, deano_entry_return_preview or the new install UID and nearby exceptions. Keep the updater receipt separately. If the screen opens, verify preview, selection, Back and reopen. The first marker runs inside the authored bundle, after the stock loader begins.
