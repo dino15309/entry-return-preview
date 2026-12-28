@@ -80,3 +80,9 @@ While parked, refresh the existing source and confirm Drive Routines 0.1.8. Foll
 The app acknowledges SDK initialization once before loading screen resources. It accepts one manager entry matching its declared UUID even when the entry name is absent. A pending tap survives a screenless start. A new foreground visibility event or tap can resume setup when RHMI becomes available. The current startup record contains at most 64 distinct milestones in the app data directory under deano_entry_return_preview.log. A new process replaces the previous record.
 
 While parked, confirm Drive Routines 0.1.9 in the existing Store source and follow the update prompts. Tap once and note the UTC time. Check Adaptive and Fixed preview, selection, Back and reopening. If loading persists, save the phone journal promptly. The app-local record can be read separately through the existing authorized operator workflow. Save it before another launch. The synthetic SDK tests cover timing and resource failures. Native rendering requires a parked check.
+
+## 0.1.10 native settings preview
+
+Entry Return uses a native list and seat illustration. Highlighting previews Adaptive or Fixed. Selection lasts for the current process. Startup binds callbacks, loads resources and maps the tile before acknowledgement. Setup errors still allow acknowledgement. The startup watchdog records a delay and permits late initialization.
+
+While parked, confirm 0.1.10, launch once and test focus, selection, Back and reopening. If loading persists, preserve the app-local startup log before another launch. Offline tests used a simulated SDK.

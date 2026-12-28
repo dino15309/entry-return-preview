@@ -23,7 +23,7 @@ class PackagingTests(unittest.TestCase):
 
     def test_mismatched_rhmi_ids(self):
         path = "package/rhmiData/uiDescriptions/ID7/application.xml"
-        self.files[path] = self.files[path].replace(b'id="6123"', b'id="6124"')
+        self.files[path] = self.files[path].replace(b'id="6122"', b'id="6125"')
         self.assert_rejected("RHMI XML/JSON ID")
 
     def test_current_source(self):

@@ -2,8 +2,14 @@
   "schemaVersion": "1.3.0",
   "containers": {
     "6100": {
-      "name": "EntryReturnPreview",
       "type": "state",
+      "name": "EntryReturnPreview",
+      "properties": {
+        "Preview": {
+          "value": 6130,
+          "type": "UInt"
+        }
+      },
       "components": {
         "6110": {
           "type": "title",
@@ -23,71 +29,59 @@
             }
           ]
         },
-        "6121": {
-          "type": "label",
-          "name": "EntryReturnStatus",
+        "6122": {
+          "type": "valueList",
+          "name": "ReturnMode",
           "properties": {
             "Visible": {
               "value": 1,
               "type": "UInt"
             },
             "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            },
+            "Preview": {
+              "value": 6130,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Entry Return",
+              "type": "Text"
+            },
+            "SelectedItem": {
               "value": 0,
               "type": "UInt"
             }
           },
           "rows": [
             {
-              "Text": {
-                "value": "SID_LAB_STATUS",
-                "type": "StringId"
+              "ItemText": {
+                "value": "Adaptive",
+                "type": "Text"
+              },
+              "ItemSelectionText": {
+                "value": "Adaptive",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Fixed",
+                "type": "Text"
+              },
+              "ItemSelectionText": {
+                "value": "Fixed",
+                "type": "Text"
               }
             }
           ]
         },
-        "6122": {
-          "type": "button",
-          "name": "EntryReturnAdaptive",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "SID_LAB_ADAPTIVE",
-                "type": "StringId"
-              }
-            }
-          ]
-        },
-        "6123": {
-          "type": "button",
-          "name": "EntryReturnFixed",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "SID_LAB_FIXED",
-                "type": "StringId"
-              }
-            }
-          ]
+        "6130": {
+          "type": "preview",
+          "name": "ReturnDetails"
         }
       }
     }

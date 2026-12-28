@@ -187,6 +187,8 @@ def validate_source(files):
         icon = entries[0]["icon"]
         check(re.fullmatch(r"[\w-]+\.png", icon), "Invalid tile icon path")
         expected.add(f"{prefix}variantGroups/Common/images/{icon}")
+        if app_id == "deano_entry_return_preview" and version == "0.1.10":
+            expected.add(f"{prefix}variantGroups/Common/images/seat.png")
     check(bool(rhmi["uiDescriptions"]) and bool(rhmi["variantGroups"]), "Missing native UI descriptions or resources")
     check(set(files) == expected, f"Unlisted or missing source files: {sorted(set(files) ^ expected)}")
     return app_id, version

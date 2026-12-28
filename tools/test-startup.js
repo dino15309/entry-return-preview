@@ -28,11 +28,17 @@ async function fixture(options) {
         },
         async setAvailability(mode) { assert.strictEqual(mode, 'ENABLED'); calls.push('enabled'); },
     };
+    const list = new EventEmitter();
+    list.setValue = (cell, row, type) => {
+        assert.deepStrictEqual([cell, type], ['SelectedItem', 'UInt']);
+        calls.push('selected ' + row);
+    };
     const cells = {
-        EntryReturnPreview: screen, EntryReturnAdaptive: adaptive, EntryReturnFixed: fixed,
-        EntryReturnStatus: { async setValue(row, field, text, type) {
-            assert.deepStrictEqual([row, field, type], [0, 'Text', 'Text']);
-            calls.push(text);
+        EntryReturnPreview: screen, ReturnMode: list,
+        ReturnDetails: { setValue(row, field, value, type) {
+            assert.strictEqual(row, 0);
+            if (field === 'Description') calls.push(value);
+            else assert.deepStrictEqual([field, value, type], ['Illustration', 'seat.png', 'ResourceId']);
         } },
     };
     let app;
@@ -44,11 +50,12 @@ async function fixture(options) {
             if (options.badOwner) this.appDescription.application.name = 'other';
             if (options.unnamed) delete this.appDescription.application.entryPoints[0].name;
             this.host = Object.assign(new EventEmitter(), {
-                getByName: name => options.missingWidget && name === 'EntryReturnFixed' ? null : cells[name],
+                getByName: name => options.missingWidget && name === 'ReturnMode' ? null : cells[name],
                 async mapEntryState(id, state) {
                     assert.strictEqual(id, options.id || tileId);
                     assert.strictEqual(state, screen);
                     calls.push('mapped');
+                    if (options.mapError) throw new Error('private synthetic input');
                 },
                 async openEntryState(id) {
                     assert.strictEqual(id, options.id || tileId);
@@ -61,6 +68,7 @@ async function fixture(options) {
             });
             this.rhmiApplication = options.missingHost ? null : this.host;
         }
+        async destroyBundles() { calls.push('destroy'); }
         async start() { calls.push('start'); if (!options.noEvent) this.emit('initialized'); }
         getEntryPoints() { return options.missingTile ? [] : options.duplicate ? [tile, tile] : [tile]; }
         getVisibilityData() { return { reason: options.reason }; }
@@ -95,7 +103,7 @@ async function fixture(options) {
     delete require.cache[bundle];
     require(runner);
     await flush();
-    return { app, calls, errors, notes, screen, fixed, adaptive, releaseResources };
+    return { app, calls, errors, notes, screen, fixed: list, releaseResources };
 }
 
 async function main() {
@@ -124,31 +132,32 @@ async function main() {
     cold.app.emit('entryPointExecute', tileId);
     cold.app.emit('entryPointExecute', 'other');
     cold.app.emit('entryPointExecute', tileId);
-    assert.deepStrictEqual(cold.calls, ['start', 'active', 'ready', 'resources']);
+    assert.deepStrictEqual(cold.calls, ['start', 'resources']);
     cold.releaseResources();
     await flush();
     cold.app.emit('entryPointExecute', tileId);
     cold.app.emit('initialized');
     await flush();
-    assert.deepStrictEqual(cold.calls, ['start', 'active', 'ready', 'resources', 'tile init', 'mapped', 'enabled',
+    assert.deepStrictEqual(cold.calls, ['start', 'resources', 'tile init', 'mapped', 'enabled', 'active', 'ready',
         'visible', 'opened']);
     console.log('PASS cold tap, acknowledgement order, duplicates and mismatched UUID');
 
-    cold.fixed.emit('action');
+    cold.fixed.emit('action', { row: 1 });
     assert.strictEqual(cold.app.saved, 'Adaptive');
     cold.screen.emit('visible', { visible: 1 });
-    cold.fixed.emit('focus', { value: 1 });
+    cold.fixed.emit('focus', { row: 1 });
     await flush();
-    assert(cold.calls.includes('Saved: Adaptive  |  Preview: Fixed'));
+    assert(cold.calls.some(c => c.startsWith('Fixed ·')));
+    assert.strictEqual(cold.app.saved, 'Adaptive');
     cold.screen.emit('visible', { visible: false });
-    cold.fixed.emit('action');
+    cold.fixed.emit('action', { row: 1 });
     await flush();
     assert.strictEqual(cold.app.saved, 'Adaptive');
     assert(cold.calls.includes('hidden'));
     assert(cold.calls.includes('inactive'));
     cold.app.emit('entryPointExecute', tileId);
     cold.screen.emit('visible', { visible: true });
-    cold.fixed.emit('action');
+    cold.fixed.emit('action', { row: 1 });
     await flush();
     assert.strictEqual(cold.calls.filter(call => call === 'opened').length, 2);
     assert.strictEqual(cold.app.saved, 'Fixed');
@@ -160,7 +169,7 @@ async function main() {
     normal.app.emit('entryPointExecute', 'other');
     normal.releaseResources();
     await flush();
-    assert.strictEqual(normal.calls[normal.calls.length - 1], 'enabled');
+    assert.strictEqual(normal.calls[normal.calls.length - 1], 'ready');
     normal.app.emit('entryPointExecute', tileId);
     await flush();
     assert.strictEqual(normal.calls[normal.calls.length - 1], 'opened');
@@ -170,14 +179,14 @@ async function main() {
     assert.deepStrictEqual(recovered.calls.slice(-2), ['visible', 'opened']);
     console.log('PASS normal startup and cold launch recovered from SDK');
 
-    for (const options of [{ setupError: true }, { missingTile: true }, { duplicate: true }, { badOwner: true }, { missingWidget: true }, { mismatch: true }, { resourceError: true }]) {
+    for (const options of [{ setupError: true }, { missingTile: true }, { duplicate: true }, { badOwner: true }, { missingWidget: true }, { mismatch: true }, { resourceError: true }, { mapError: true }]) {
         const failed = await fixture(options);
         failed.releaseResources();
         await flush();
         failed.app.emit('error', new Error('private synthetic input'));
         failed.app.emit('entryPointExecute', tileId);
         assert.deepStrictEqual(failed.errors, ['Entry Return: error at ' +
-            (options.setupError ? 'initialize tile' : options.resourceError ? 'update resources' : 'resolve UI'), 'Entry Return: error at SDK event']);
+            (options.mapError ? 'map tile' : options.setupError ? 'initialize tile' : options.resourceError ? 'update resources' : 'resolve UI'), 'Entry Return: error at SDK event']);
         assert.strictEqual(failed.calls.filter(c => c === 'ready').length, 1);
         assert(!failed.calls.includes('opened') && !failed.app.stopped);
     }
@@ -245,7 +254,7 @@ async function main() {
     rhmi.emit('applicationStackChanged', { ROOT_APP: {} });
     rhmi.emit('restoreHmi');
     await flush();
-    assert.strictEqual(delayed.calls.filter(call => call === 'Saved: Adaptive').length, 2);
+    assert.strictEqual(delayed.calls.filter(call => call.startsWith('Adaptive ·')).length, 2);
     rhmi.emit('applicationStackChanged', { OTHER: {} });
     assert(!delayed.app.active);
     delayed.app.emit('entryPointExecute', tileId);
@@ -274,6 +283,30 @@ async function main() {
     assert(late.app.active);
     assert.deepStrictEqual(late.errors, ['Entry Return: error at open screen']);
 
+    const slow = await fixture({ noEvent: true, reason: 'ENTRY_POINT' });
+    slow.app.emit('entryPointExecute', tileId);
+    await new Promise(resolve => setTimeout(resolve, 10100));
+    assert(slow.errors.includes('Entry Return: error at SDK initialized event timeout'));
+    slow.app.emit('initialized');
+    slow.app.emit('initialized');
+    slow.releaseResources();
+    await flush();
+    assert.strictEqual(slow.calls.filter(c => c === 'ready').length, 1);
+    assert.strictEqual(slow.calls.filter(c => c === 'opened').length, 1);
+    slow.app.emit('shutdown');
+    console.log('PASS real 10.1 second SDK delay and recovery');
+
+    const other = await fixture({ reason: 'ENTRY_POINT', last: 'other' });
+    other.releaseResources();
+    await flush();
+    assert(!other.calls.includes('opened'));
+    const unrelated = await fixture({ reason: 'ENTRY_POINT' });
+    unrelated.app.emit('entryPointExecute', otherId);
+    unrelated.releaseResources();
+    await flush();
+    assert(!unrelated.calls.includes('opened'));
+    console.log('PASS unrelated entry rejection');
+
     // Accelerate the watchdog only for the timeout cases.
     const originalTimer = global.setTimeout;
     global.setTimeout = (fn, ms) => originalTimer(fn, ms === 10000 ? 20 : ms);
@@ -284,7 +317,11 @@ async function main() {
         const noScreen = await fixture({ last: tileId, active: new Promise(() => {}) });
         noScreen.releaseResources();
         await new Promise(resolve => originalTimer(resolve, 70));
-        assert(silent.app.stopped);
+        assert(!silent.app.stopped);
+        silent.app.emit('initialized');
+        silent.releaseResources();
+        await flush();
+        assert(silent.calls.includes('ready'));
         assert.deepStrictEqual(silent.errors, ['Entry Return: error at SDK initialized event timeout']);
         assert(stalled.app.stopped && !stalled.calls.includes('opened'));
         assert.deepStrictEqual(stalled.errors, ['Entry Return: error at acknowledge ready']);
@@ -312,12 +349,13 @@ async function main() {
     stopped.app.emit('shutdown');
     stopped.releaseResources();
     await flush();
-    assert(stopped.calls.includes('ready') && !stopped.calls.includes('opened'));
+    assert(!stopped.calls.includes('ready') && !stopped.calls.includes('opened'));
+    assert.strictEqual(stopped.calls.filter(c => c === 'destroy').length, 1);
     stopped.app.emit('entryPointExecute', tileId);
     const restarted = await fixture({ reason: 'ENTRY_POINT' });
     restarted.releaseResources();
     await flush();
-    assert(!restarted.calls.includes('opened'));
+    assert(restarted.calls.includes('opened'));
     restarted.app.emit('entryPointExecute', tileId);
     await flush();
     assert.strictEqual(restarted.calls.filter(c => c === 'opened').length, 1);

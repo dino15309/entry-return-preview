@@ -30,7 +30,7 @@ function trace(stage, error) {
             : 'details withheld';
         detail = ' ' + kind + ' ' + reason;
     }
-    const line = 'Drive Routines 0.1.9 +' + ms + 'ms ' + stage + detail;
+    const line = 'Drive Routines 0.1.10 +' + ms + 'ms ' + stage + detail;
     if (localLog) {
         try { localLog(line); } catch (err) { localLog = null; }
     }
@@ -68,7 +68,10 @@ class EntryReturnPreview extends OnlineApp {
         this.ready = false;
         this.stopped = false;
         this.pendingLaunch = new Set();
+        this.sawEntryRequest = false;
         this.acknowledged = false;
+        this.foregroundStart = false;
+        this.closed = false;
         this.binding = false;
         this.handlersAttached = false;
         this.tileId = null;
@@ -81,7 +84,15 @@ class EntryReturnPreview extends OnlineApp {
         this.milestones = new Set();
         this.stage = 'start';
         this.on('error', err => this.fail('SDK event', err));
-        this.on('shutdown', () => this.stop());
+        this.on('shutdown', () => {
+            if (this.closed) return;
+            this.closed = true;
+            this.stop();
+            this.note('shutdown');
+            if (typeof this.destroyBundles === 'function') {
+                Promise.resolve().then(() => this.destroyBundles()).catch(err => this.fail('shutdown', err));
+            }
+        });
         this.on('initialized', () => {
             if (this.initializing || this.stopped) return;
             clearTimeout(this.startTimer);
@@ -89,7 +100,9 @@ class EntryReturnPreview extends OnlineApp {
             this.initialize().catch(err => this.stop(this.stage, err));
         });
         this.on('entryPointExecute', id => {
-            if (this.stopped || typeof id !== 'string' || !uuid.test(id) || (this.tileId && id !== this.tileId)) return;
+            if (this.stopped) return;
+            if (id != null) this.sawEntryRequest = true;
+            if (typeof id !== 'string' || !uuid.test(id) || (this.tileId && id !== this.tileId)) return;
             if (!this.ready) {
                 if (this.pendingLaunch.size < 16) this.pendingLaunch.add(id);
                 this.resumeScreen();
@@ -216,14 +229,34 @@ class EntryReturnPreview extends OnlineApp {
     }
 
     resumeScreen() {
-        if (!this.acknowledged || this.ready || this.binding || this.stopped) return;
+        if (!this.initializing || this.ready || this.binding || this.stopped || !this.acknowledged) return;
         if (!this.rhmiApplication) return;
-        this.bindScreen().catch(err => {
+        this.prepare().catch(err => this.stop(this.stage, err));
+    }
+
+    async prepare() {
+        this.binding = true;
+        let bound = false;
+        try {
+            if (this.rhmiApplication) {
+                await this.bindScreen();
+                bound = true;
+            } else this.note('screenless startup');
+        } catch (err) {
             if (this.stopped) return;
             this.fail(this.stage, err);
-            // Only retry on a fresh event, before any handlers were attached.
-            if (!this.handlersAttached) this.binding = false;
-        });
+            // A later foreground event can retry setup without duplicating listeners.
+        }
+        if (this.stopped) return;
+        if (this.foregroundStart) this.registerForeground();
+        if (!this.acknowledged) {
+            await this.step('acknowledge ready', () => this.initialized());
+            if (this.stopped) return;
+            this.acknowledged = true;
+            this.note('ready acknowledged');
+        }
+        this.binding = false;
+        if (bound) this.finishLaunch();
     }
 
     async initialize() {
@@ -238,21 +271,15 @@ class EntryReturnPreview extends OnlineApp {
         }
         try {
             const visibility = this.getVisibilityData && this.getVisibilityData();
-            const foregroundStart = foreground.includes((visibility && visibility.reason) || this.startReason);
-            if (foregroundStart) this.registerForeground();
+            this.foregroundStart = foreground.includes((visibility && visibility.reason) || this.startReason);
+
         } catch (err) {
             this.fail('resolve foreground', err);
         }
-        await this.step('acknowledge ready', () => this.initialized());
-        if (this.stopped) return;
-        this.acknowledged = true;
-        this.note('ready acknowledged');
-        if (!this.rhmiApplication) this.note('screenless startup');
-        this.resumeScreen();
+        await this.prepare();
     }
 
     async bindScreen() {
-        this.binding = true;
         this.stage = 'resolve UI';
         const rhmi = this.rhmiApplication;
         const description = this.appDescription && this.appDescription.application;
@@ -279,14 +306,46 @@ class EntryReturnPreview extends OnlineApp {
         this.tileId = tileId;
         this.note('selected unique app entry ' + tileId);
         const screen = rhmi.getByName('EntryReturnPreview');
-        const status = rhmi.getByName('EntryReturnStatus');
-        const rows = modes.map(mode => rhmi.getByName('EntryReturn' + mode));
-        if (!tile || !screen || !status || rows.some(row => !row)) {
-            throw new Error('missing entry point or component');
+        const list = rhmi.getByName('ReturnMode');
+        const preview = rhmi.getByName('ReturnDetails');
+        if (!screen || !list || !preview) throw new Error('missing entry point or component');
+        const paint = row => {
+            const choice = modes[row] || this.saved;
+            const caption = choice === 'Adaptive'
+                ? 'Adaptive · Preview a return based on the last position.'
+                : 'Fixed · Preview a return to a preset position.';
+            return Promise.resolve().then(() => preview.setValue(0, 'Description', caption, 'Text'))
+                .then(() => preview.setValue(0, 'Illustration', 'seat.png', 'ResourceId'))
+                .catch(err => this.fail('paint', err));
+        };
+        if (!this.handlersAttached) {
+            this.handlersAttached = true;
+            list.on('focus', event => {
+                if (this.active && event && (on(event.value) || event.value == null)) paint(event.row);
+            });
+            list.on('action', event => {
+                if (!this.active || !event || !Number.isInteger(event.row) || !modes[event.row]) return;
+                this.saved = modes[event.row];
+                Promise.resolve().then(() => list.setValue('SelectedItem', event.row, 'UInt'))
+                    .catch(err => this.fail('select', err));
+                paint(event.row);
+            });
+            screen.on('visible', event => {
+                this.setVisible(!!(event && on(event.visible)));
+                if (this.active) return paint();
+            });
+            rhmi.on('applicationStackChanged', stack => {
+                if (!this.ready || this.stopped || !stack || !Object.keys(stack).length) return;
+                if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
+                    this.reportVisible();
+                } else {
+                    this.setVisible(false);
+                }
+            });
+            rhmi.on('restoreHmi', () => {
+                if (this.active && !this.stopped) paint();
+            });
         }
-        const paint = focus => Promise.resolve().then(() => status.setValue(0, 'Text',
-            'Saved: ' + this.saved + (focus ? '  |  Preview: ' + focus : ''), 'Text'))
-            .catch(() => this.fail('paint'));
         await this.step('update resources', () => screen.updateResources());
         if (this.stopped) return;
         this.note('resources ready');
@@ -297,33 +356,9 @@ class EntryReturnPreview extends OnlineApp {
         await this.step('enable tile', () => tile.setAvailability('ENABLED'));
         if (this.stopped) return;
         this.note('tile enabled');
-        this.handlersAttached = true;
-        rows.forEach((row, i) => {
-            row.on('focus', event => {
-                const focused = event && on(event.value);
-                if (this.active && focused) return paint(modes[i]);
-            });
-            row.on('action', () => {
-                if (!this.active) return;
-                this.saved = modes[i];
-                return paint();
-            });
-        });
-        screen.on('visible', event => {
-            this.setVisible(!!(event && on(event.visible)));
-            if (this.active) return paint();
-        });
-        rhmi.on('applicationStackChanged', stack => {
-            if (!this.ready || this.stopped || !stack || !Object.keys(stack).length) return;
-            if (Object.prototype.hasOwnProperty.call(stack, 'ROOT_APP')) {
-                this.reportVisible();
-            } else {
-                this.setVisible(false);
-            }
-        });
-        rhmi.on('restoreHmi', () => {
-            if (this.active && !this.stopped) paint();
-        });
+    }
+
+    finishLaunch() {
         this.ready = true;
         this.stage = 'runtime';
         let last;
@@ -332,7 +367,12 @@ class EntryReturnPreview extends OnlineApp {
         } catch (err) {
             this.fail('last entry', err);
         }
-        const launch = this.pendingLaunch.has(tileId) || last === tileId;
+        const tileId = this.tileId;
+        const requested = this.pendingLaunch.has(tileId) || last === tileId;
+        const fallback = this.foregroundStart && !last && !this.sawEntryRequest;
+        if (fallback) this.note('foreground single tile fallback');
+        const launch = requested || fallback;
+        if (this.foregroundStart && launch) this.reportVisible();
         this.pendingLaunch.clear();
         if (launch) this.open();
         else this.note('waiting for matching entry');
@@ -348,6 +388,10 @@ try {
     throw err;
 }
 app.note('starting');
-app.startTimer = setTimeout(() => app.stop('SDK initialized event timeout'), 10000);
+app.startTimer = setTimeout(() => app.fail('SDK initialized event timeout'), 10000);
 app.startTimer.unref();
-Promise.resolve().then(() => app.start()).catch(err => app.stop('start', err));
+try {
+    Promise.resolve(app.start()).catch(err => app.stop('start', err));
+} catch (err) {
+    app.stop('start', err);
+}
