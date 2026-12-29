@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "drive_routines_native",
+      "kind": "app",
+      "title": "Drive Routines Preview",
+      "description": "Simulated seat settings only",
+      "version": "0.2.3",
+      "artifact": {
+        "name": "drive_routines_native@0.2.3.tgz",
+        "size": 1291367,
+        "sha256": "844a03dbc0a2e27623928c505d9102f60fc18dfecca275b4ae78ab048b08435d",
+        "url": "drive_routines_native@0.2.3.tgz"
+      },
+      "requires": {
+        "idrive7-renderd": "2.1.19",
+        "mgu-inputgate": "1.1.0"
+      },
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true
+    }
+  ]
+}
