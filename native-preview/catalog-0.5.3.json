@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "drive_routines_native",
+      "kind": "app",
+      "title": "Drive Routines Preview",
+      "description": "Parked preview with phone ZIP browser fix. Simulated settings. In Developer, start listening, stop and select Phone ZIP. Requires the dedicated Tailscale phone grant.",
+      "version": "0.5.3",
+      "artifact": {
+        "name": "drive_routines_native@0.5.3.tgz",
+        "size": 1309301,
+        "sha256": "65eb52b66c29a2a4fa44d23a5d4f43e5a36889906bdb618581f7967dd690f014",
+        "url": "drive_routines_native@0.5.3.tgz"
+      },
+      "requires": {
+        "idrive7-renderd": "2.1.19",
+        "mgu-inputgate": "1.1.0"
+      },
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true
+    }
+  ]
+}
