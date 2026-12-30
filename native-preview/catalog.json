@@ -5,13 +5,13 @@
       "id": "drive_routines_native",
       "kind": "app",
       "title": "Drive Routines Preview",
-      "description": "Parked preview. Simulated settings. In Developer, start listening, check doors and readings, stop and scan session QR pages in order.",
-      "version": "0.5.1",
+      "description": "Parked preview. Simulated settings. In Developer, start listening, stop and select Phone ZIP. Requires the dedicated Tailscale phone grant.",
+      "version": "0.5.2",
       "artifact": {
-        "name": "drive_routines_native@0.5.1.tgz",
-        "size": 1304554,
-        "sha256": "736c1af87e93771b33e576f72514665d1bcedb0d23ee2949556f6b3638cd3367",
-        "url": "drive_routines_native@0.5.1.tgz"
+        "name": "drive_routines_native@0.5.2.tgz",
+        "size": 1309254,
+        "sha256": "56293733136651fd89e6136029c7eb480d1ce9dfdce601ba6ebe778bc1e5d65c",
+        "url": "drive_routines_native@0.5.2.tgz"
       },
       "requires": {
         "idrive7-renderd": "2.1.19",
