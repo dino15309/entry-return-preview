@@ -5,13 +5,13 @@
       "id": "drive_routines_native",
       "kind": "app",
       "title": "Drive Routines Preview",
-      "description": "Simulated settings and optional door event observation",
-      "version": "0.4.0",
+      "description": "Parked preview. Simulated settings. In Developer, start listening, check doors and readings, stop and scan session QR pages in order.",
+      "version": "0.5.1",
       "artifact": {
-        "name": "drive_routines_native@0.4.0.tgz",
-        "size": 1301440,
-        "sha256": "359cf77104fa12b34a6f4500db5e31e64cd6e493424052e68901516d4a2c8e75",
-        "url": "drive_routines_native@0.4.0.tgz"
+        "name": "drive_routines_native@0.5.1.tgz",
+        "size": 1304554,
+        "sha256": "736c1af87e93771b33e576f72514665d1bcedb0d23ee2949556f6b3638cd3367",
+        "url": "drive_routines_native@0.5.1.tgz"
       },
       "requires": {
         "idrive7-renderd": "2.1.19",
