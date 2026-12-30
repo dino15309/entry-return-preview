@@ -5,13 +5,13 @@
       "id": "drive_routines_native",
       "kind": "app",
       "title": "Drive Routines Preview",
-      "description": "Simulated seat settings only",
-      "version": "0.2.3",
+      "description": "Simulated settings and optional door event observation",
+      "version": "0.4.0",
       "artifact": {
-        "name": "drive_routines_native@0.2.3.tgz",
-        "size": 1291367,
-        "sha256": "844a03dbc0a2e27623928c505d9102f60fc18dfecca275b4ae78ab048b08435d",
-        "url": "drive_routines_native@0.2.3.tgz"
+        "name": "drive_routines_native@0.4.0.tgz",
+        "size": 1301440,
+        "sha256": "359cf77104fa12b34a6f4500db5e31e64cd6e493424052e68901516d4a2c8e75",
+        "url": "drive_routines_native@0.4.0.tgz"
       },
       "requires": {
         "idrive7-renderd": "2.1.19",
