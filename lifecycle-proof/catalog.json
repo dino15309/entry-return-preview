@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "components": [
+    {
+      "id": "drive-routines-lifecycle-proof",
+      "kind": "tool",
+      "version": "0.1.0",
+      "title": "Drive Routines Lifecycle Proof",
+      "description": "One-shot startup test. Check Store Logs after the next normal boot. Remove after testing.",
+      "mguHmi": [
+        "ID7"
+      ],
+      "optional": true,
+      "uninstallable": true,
+      "requires": {
+        "mgu-deploy": "0.8.47"
+      },
+      "artifact": {
+        "name": "drive-routines-lifecycle-proof@0.1.0.tgz",
+        "url": "drive-routines-lifecycle-proof@0.1.0.tgz",
+        "size": 848,
+        "sha256": "1d732a37bf58ebe9e97be1e4afb68bc9cc90b423b7365c4d93597bc0eb6b3be1"
+      }
+    }
+  ]
+}
